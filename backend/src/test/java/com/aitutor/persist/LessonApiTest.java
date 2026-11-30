@@ -116,10 +116,13 @@ class LessonApiTest {
         lessons.answer(socket.session, "the HTTP response");
         socket.awaitTerminal(5);
 
+        int expectedEvents = state.events().size();
         LessonDetail saved = awaitDetail(
                 state.persistedId(),
                 5,
-                detail -> detail.files().stream().anyMatch(file -> file.name().contains("GreetingController.java")));
+                detail -> detail.events().size() >= expectedEvents
+                        && detail.events().stream().anyMatch(event -> "ask_user".equals(event.type()))
+                        && detail.files().stream().anyMatch(file -> file.name().contains("GreetingController.java")));
         assertEquals("Spring Boot and Angular", saved.topic());
         assertFalse(saved.events().isEmpty());
         assertTrue(saved.events().stream().anyMatch(event -> "ask_user".equals(event.type())));
