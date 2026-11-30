@@ -1,0 +1,141 @@
+import { TestBed } from '@angular/core/testing';
+import { AudioService, SpeechHandle } from './audio.service';
+import { EditorService } from './editor.service';
+import { OrchestratorService } from './orchestrator.service';
+import { TutorEvent } from './tutor-event';
+
+interface Gate {
+  promise: Promise<void>;
+  resolve: () => void;
+}
+
+function gate(): Gate {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+describe('OrchestratorService', () => {
+  let speech: Gate[];
+  let typing: Gate[];
+  let said: string[];
+  let typed: { code: string; durationMs: number }[];
+  let highlighted: number[][];
+  let audio: { speak: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
+  let editor: {
+    setLanguage: ReturnType<typeof vi.fn>;
+    type: ReturnType<typeof vi.fn>;
+    highlight: ReturnType<typeof vi.fn>;
+    stop: ReturnType<typeof vi.fn>;
+  };
+  let service: OrchestratorService;
+
+  beforeEach(() => {
+    speech = [];
+    typing = [];
+    said = [];
+    typed = [];
+    highlighted = [];
+    audio = {
+      speak: vi.fn((text: string): SpeechHandle => {
+        said.push(text);
+        const pending = gate();
+        speech.push(pending);
+        return {
+          estimatedDurationMs: 1000,
+          started: Promise.resolve(),
+          finished: pending.promise,
+        };
+      }),
+      stop: vi.fn(() => speech.shift()?.resolve()),
+    };
+    editor = {
+      setLanguage: vi.fn(),
+      type: vi.fn((code: string, durationMs: number) => {
+        typed.push({ code, durationMs });
+        const pending = gate();
+        typing.push(pending);
+        return pending.promise;
+      }),
+      highlight: vi.fn((lines: number[]) => highlighted.push(lines)),
+      stop: vi.fn(() => typing.shift()?.resolve()),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        OrchestratorService,
+        { provide: AudioService, useValue: audio },
+        { provide: EditorService, useValue: editor },
+      ],
+    });
+    service = TestBed.inject(OrchestratorService);
+  });
+
+  it('runs events one group at a time', async () => {
+    const done = service.play([
+      say('1', 'one'),
+      say('2', 'two'),
+      { id: '3', type: 'highlight', lines: [1, 2] },
+    ]);
+
+    expect(said).toEqual(['one']);
+    expect(highlighted).toEqual([]);
+
+    speech[0].resolve();
+    await flush();
+    expect(said).toEqual(['one', 'two']);
+    expect(highlighted).toEqual([]);
+
+    speech[1].resolve();
+    await done;
+    expect(highlighted).toEqual([[1, 2]]);
+    expect(service.playing()).toBe(false);
+  });
+
+  it('starts a parallel event while the previous one is still running', async () => {
+    const done = service.play([
+      say('s', 'Hello'),
+      {
+        id: 'e',
+        type: 'editor_type',
+        parallelWithPrev: true,
+        language: 'python',
+        code: 'abc',
+        speed: 'auto',
+      },
+    ]);
+
+    expect(said).toEqual(['Hello']);
+    expect(typed).toEqual([{ code: 'abc', durationMs: 1000 }]);
+    expect(editor.setLanguage).toHaveBeenCalledWith('python');
+
+    speech[0].resolve();
+    typing[0].resolve();
+    await done;
+  });
+
+  it('interrupt stops audio and drops the rest of the queue', async () => {
+    const done = service.play([say('1', 'one'), say('2', 'two'), say('3', 'three')]);
+    expect(said).toEqual(['one']);
+
+    service.interrupt();
+    await done;
+
+    expect(audio.stop).toHaveBeenCalled();
+    expect(editor.stop).toHaveBeenCalled();
+    expect(said).toEqual(['one']);
+    expect(service.playing()).toBe(false);
+  });
+});
+
+function say(id: string, text: string): TutorEvent {
+  return { id, type: 'say', text };
+}
+
+async function flush(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}

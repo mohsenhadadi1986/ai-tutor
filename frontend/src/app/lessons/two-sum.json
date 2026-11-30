@@ -1,0 +1,20 @@
+[
+  {
+    "id": "intro",
+    "type": "say",
+    "text": "Let's solve Two Sum. We have a list of numbers and a target, and we need the indices of the two values that add up to that target. A nested loop would check every pair. A hash map does it in one pass. We store each number with its index. Before saving the current number, we look for its complement, the target minus this number. If that complement is already in the map, those two indices are the answer."
+  },
+  {
+    "id": "code",
+    "type": "editor_type",
+    "parallelWithPrev": true,
+    "language": "python",
+    "speed": "auto",
+    "code": "def two_sum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        need = target - num\n        if need in seen:\n            return [seen[need], i]\n        seen[num] = i\n    return []\n"
+  },
+  {
+    "id": "mark",
+    "type": "highlight",
+    "lines": [2, 6]
+  }
+]
