@@ -6,7 +6,7 @@ When the user says "teach me X", the tutor explains with voice, writes on a whit
 ## Stack
 - Frontend: Angular in `/frontend`.
 - Backend: Spring Boot 3.5 (Java 21) in `/backend`, with Web, WebSocket, and Validation.
-- Database: DB2 only for async durable persistence. Never on the real-time path (audio, events, streaming).
+- Database: DB2 (maybe for the moment postgres) only for async durable persistence. Never on the real-time path (audio, events, streaming).
 - LLM: Cursor API from the backend only. Read keys from the environment. Never commit secrets.
 
 ## Commands
