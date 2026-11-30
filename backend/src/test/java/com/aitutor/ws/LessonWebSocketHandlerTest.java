@@ -38,6 +38,34 @@ class LessonWebSocketHandlerTest {
     }
 
     @Test
+    void askForwardsTheSnapshot() throws Exception {
+        LessonService lessons = mock(LessonService.class);
+        WebSocketSession session = mock(WebSocketSession.class);
+        LessonWebSocketHandler handler = new LessonWebSocketHandler(lessons, new ObjectMapper());
+
+        handler.handleTextMessage(
+                session,
+                new TextMessage(
+                        "{\"type\":\"ask\",\"question\":\"why?\",\"lastEventId\":\"java-intro\",\"spoken\":[\"Hi\"]}"));
+
+        verify(lessons).ask(org.mockito.ArgumentMatchers.eq(session), org.mockito.ArgumentMatchers.argThat(snapshot ->
+                snapshot.hasQuestion()
+                        && "why?".equals(snapshot.question())
+                        && "java-intro".equals(snapshot.lastEventId())));
+    }
+
+    @Test
+    void answerForwardsTheText() throws Exception {
+        LessonService lessons = mock(LessonService.class);
+        WebSocketSession session = mock(WebSocketSession.class);
+        LessonWebSocketHandler handler = new LessonWebSocketHandler(lessons, new ObjectMapper());
+
+        handler.handleTextMessage(session, new TextMessage("{\"type\":\"answer\",\"text\":\"HTTP\"}"));
+
+        verify(lessons).answer(session, "HTTP");
+    }
+
+    @Test
     void closingTheSocketDropsTheSession() {
         LessonService lessons = mock(LessonService.class);
         WebSocketSession session = mock(WebSocketSession.class);

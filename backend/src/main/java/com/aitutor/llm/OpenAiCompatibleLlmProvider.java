@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
+import com.aitutor.lesson.LessonSnapshot;
 import com.aitutor.lesson.StreamCancel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,6 +45,16 @@ public final class OpenAiCompatibleLlmProvider implements LlmProvider {
 
     @Override
     public void stream(String topic, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
+        post(TeacherPrompt.userMessage(topic), cancel, chunks);
+    }
+
+    @Override
+    public void followUp(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        post(TeacherPrompt.followUpMessage(topic, snapshot), cancel, chunks);
+    }
+
+    private void post(String user, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
         if (cancel.get()) {
             return;
         }
@@ -57,7 +68,7 @@ public final class OpenAiCompatibleLlmProvider implements LlmProvider {
                 "messages",
                 List.of(
                         Map.of("role", "system", "content", TeacherPrompt.SYSTEM),
-                        Map.of("role", "user", "content", TeacherPrompt.userMessage(topic)))));
+                        Map.of("role", "user", "content", user))));
         HttpRequest request = HttpRequest.newBuilder(URI.create(properties.baseUrl() + "/chat/completions"))
                 .timeout(Duration.ofMinutes(5))
                 .header("Authorization", "Bearer " + properties.apiKey())

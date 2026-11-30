@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 export interface SpeechHandle {
   estimatedDurationMs: number;
@@ -14,10 +14,12 @@ export function estimateSpeechDurationMs(text: string): number {
 
 @Injectable({ providedIn: 'root' })
 export class AudioService {
+  readonly speaking = signal(false);
   private release: (() => void) | null = null;
 
   speak(text: string): SpeechHandle {
     this.stop();
+    this.speaking.set(true);
     const estimatedDurationMs = estimateSpeechDurationMs(text);
     const Utterance = globalThis.SpeechSynthesisUtterance;
     const synth = globalThis.speechSynthesis;
@@ -45,6 +47,7 @@ export class AudioService {
       }
       settled = true;
       globalThis.clearTimeout(watchdog);
+      this.speaking.set(false);
       markStarted();
       markFinished();
       if (this.release === finish) {
@@ -64,6 +67,7 @@ export class AudioService {
 
   stop(): void {
     globalThis.speechSynthesis?.cancel();
+    this.speaking.set(false);
     this.release?.();
   }
 }

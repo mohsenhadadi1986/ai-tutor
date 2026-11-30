@@ -33,6 +33,34 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  <form class="ask" (submit)="submitQuestion($event)">
+    <label>
+      <span class="sr">{{ waitingForUser() ? 'Answer the tutor' : 'Ask a question' }}</span>
+      <input
+        type="text"
+        name="question"
+        [value]="question()"
+        (input)="question.set($any($event.target).value)"
+        [placeholder]="askPlaceholder()"
+        [disabled]="!sessionOpen()"
+      />
+    </label>
+    <div class="actions">
+      <button
+        type="button"
+        class="mic"
+        (click)="toggleMic()"
+        [disabled]="!canListen()"
+        [class.listening]="listening()"
+        [attr.aria-pressed]="listening()"
+      >
+        Mic
+      </button>
+      <button type="submit" class="ask-btn" [disabled]="!canSubmitQuestion()">
+        {{ waitingForUser() ? 'Answer' : 'Ask' }}
+      </button>
+    </div>
+  </form>
   <p class="transcript" aria-live="polite">{{ transcript() || 'Ask for a topic. The tutor plans, draws on the board, then types the code.' }}</p>
   <div class="stage">
     <app-board />

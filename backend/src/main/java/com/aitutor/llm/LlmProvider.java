@@ -1,5 +1,6 @@
 package com.aitutor.llm;
 
+import com.aitutor.lesson.LessonSnapshot;
 import com.aitutor.lesson.StreamCancel;
 
 @FunctionalInterface
@@ -10,6 +11,12 @@ public interface LlmProvider {
      * {@code cancel} is set, and must not throw for malformed model output.
      */
     void stream(String topic, StreamCancel cancel, ChunkConsumer chunks) throws Exception;
+
+    /** Answer an interrupt using the session snapshot, then continue or replan. */
+    default void followUp(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        stream(topic, cancel, chunks);
+    }
 
     default String id() {
         return getClass().getSimpleName();

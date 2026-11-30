@@ -281,6 +281,53 @@ describe('OrchestratorService', () => {
     runs[0].resolve();
     await done;
   });
+
+  it('pauses on ask_user until the student answers', async () => {
+    const done = service.play([
+      say('1', 'one'),
+      { id: 'q', type: 'ask_user', text: 'What breaks?' },
+      say('2', 'two'),
+    ]);
+
+    speech[0].resolve();
+    await flush();
+    expect(said).toEqual(['one', 'What breaks?']);
+    expect(service.waitingForUser()).toBe(true);
+    expect(service.lastEventId()).toBe('q');
+
+    speech[1].resolve();
+    await flush();
+    expect(said).toEqual(['one', 'What breaks?']);
+
+    service.provideAnswer('HTTP');
+    await flush();
+    expect(service.waitingForUser()).toBe(false);
+    expect(said).toEqual(['one', 'What breaks?', 'two']);
+
+    speech[2].resolve();
+    await done;
+    expect(service.playing()).toBe(false);
+  });
+
+  it('holdForFollowUp keeps files and waits for new events', async () => {
+    const first = service.beginLive();
+    service.enqueue(say('1', 'one'));
+    await flush();
+    expect(service.lastEventId()).toBe('1');
+
+    editor.reset.mockClear();
+    service.holdForFollowUp();
+    await first;
+    expect(editor.reset).not.toHaveBeenCalled();
+    expect(service.playing()).toBe(true);
+    expect(service.lastEventId()).toBe('1');
+
+    service.enqueue(say('2', 'because the mapping is the HTTP path'));
+    await flush();
+    expect(said).toEqual(['one', 'because the mapping is the HTTP path']);
+    speech[0].resolve();
+    service.endLive();
+  });
 });
 
 function say(id: string, text: string): TutorEvent {

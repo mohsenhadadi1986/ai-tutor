@@ -1,6 +1,7 @@
 package com.aitutor.ws;
 
 import com.aitutor.lesson.LessonService;
+import com.aitutor.lesson.LessonSnapshot;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -30,6 +31,14 @@ public class LessonWebSocketHandler extends TextWebSocketHandler {
         String type = node.path("type").asText("");
         if ("start".equals(type) || "start_lesson".equals(type)) {
             lessons.start(session, node.path("topic").asText(""));
+            return;
+        }
+        if ("ask".equals(type)) {
+            lessons.ask(session, LessonSnapshot.from(node));
+            return;
+        }
+        if ("answer".equals(type)) {
+            lessons.answer(session, node.path("text").asText(""));
             return;
         }
         if ("interrupt".equals(type)) {

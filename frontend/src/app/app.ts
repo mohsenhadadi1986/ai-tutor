@@ -7,6 +7,7 @@ import { buildLessonZip, lessonFileName, loadLessonFont, saveBlob } from './less
 import { LessonClientService } from './lesson-client.service';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
+import { SpeechService } from './speech.service';
 
 @Component({
   selector: 'app-root',
@@ -19,10 +20,15 @@ export class App {
   private readonly lessons = inject(LessonClientService);
   private readonly editor = inject(EditorService);
   private readonly session = inject(LessonSessionService);
+  private readonly speech = inject(SpeechService);
   protected readonly playing = this.orchestrator.playing;
   protected readonly transcript = this.orchestrator.transcript;
+  protected readonly waitingForUser = this.orchestrator.waitingForUser;
+  protected readonly sessionOpen = this.lessons.sessionOpen;
+  protected readonly listening = this.speech.listening;
   protected readonly error = this.lessons.error;
   protected readonly title = this.lessons.title;
+  protected readonly question = signal('');
   protected readonly exporting = signal(false);
   protected readonly canDownload = computed(
     () => this.session.hasContent() || this.editor.files().length > 0,
@@ -37,7 +43,72 @@ export class App {
   }
 
   protected interrupt(): void {
+    this.speech.abort();
     this.lessons.interrupt();
+  }
+
+  protected askPlaceholder(): string {
+    if (this.waitingForUser()) {
+      return 'Type or speak your answer…';
+    }
+    if (this.listening()) {
+      return this.speech.transcript() || 'Listening…';
+    }
+    if (this.speech.supported) {
+      return 'Ask a question, or press Mic';
+    }
+    return 'Ask a question (typed)';
+  }
+
+  protected canSubmitQuestion(): boolean {
+    return this.sessionOpen() && this.question().trim().length > 0;
+  }
+
+  protected canListen(): boolean {
+    return this.speech.supported && this.sessionOpen();
+  }
+
+  protected submitQuestion(event: Event): void {
+    event.preventDefault();
+    const text = this.question().trim();
+    if (!text) {
+      return;
+    }
+    this.speech.abort();
+    if (this.waitingForUser()) {
+      this.lessons.answer(text);
+    } else {
+      this.lessons.ask(text);
+    }
+    this.question.set('');
+  }
+
+  protected toggleMic(): void {
+    if (!this.canListen()) {
+      return;
+    }
+    if (this.listening()) {
+      this.speech.abort();
+      return;
+    }
+    void this.speech
+      .listen(() => {
+        if (!this.waitingForUser()) {
+          this.lessons.prepareAsk();
+        }
+      })
+      .then((text) => {
+        this.question.set(text);
+        if (this.waitingForUser()) {
+          this.lessons.answer(text);
+        } else {
+          this.lessons.ask(text);
+        }
+        this.question.set('');
+      })
+      .catch(() => {
+        // aborted, no-speech, or unsupported — typed Ask still works
+      });
   }
 
   protected async download(): Promise<void> {

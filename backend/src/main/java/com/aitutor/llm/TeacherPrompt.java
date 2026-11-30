@@ -1,5 +1,7 @@
 package com.aitutor.llm;
 
+import com.aitutor.lesson.LessonSnapshot;
+
 final class TeacherPrompt {
 
     static final String SYSTEM =
@@ -16,8 +18,9 @@ final class TeacherPrompt {
             5. After typing a file, highlight the key lines.
             6. After a self-contained runnable snippet (Python or plain JavaScript/TypeScript with a print or console.log), emit a run event so the student sees stdout. Then emit a say that explains that output. Do not set parallelWithPrev on run. The run uses the current editor file.
             7. Do not run Java, Spring Boot, or Angular project files. Those cannot execute in the browser. Skip run for them; the lesson continues.
-            8. Check understanding with a short ask_user after major sections.
-            9. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
+            8. Check understanding with a short ask_user after major sections. Events after that ask_user play only after the student answers.
+            9. If the student interrupts with a question, answer it first using the board, editor, and run as needed. Then continue the remaining plan, or replan if the question changes direction.
+            10. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
 
             Whiteboard rules:
             - Each board_write content is ONE short line or label (under 40 characters). Never cram a whole outline into one string.
@@ -44,5 +47,42 @@ final class TeacherPrompt {
 
     static String userMessage(String topic) {
         return "Teach me this:\n\n" + topic.strip();
+    }
+
+    static String followUpMessage(String topic, LessonSnapshot snapshot) {
+        StringBuilder text = new StringBuilder();
+        text.append("The student asked to learn:\n").append(topic == null ? "" : topic.strip()).append("\n\n");
+        if (snapshot != null && snapshot.hasQuestion()) {
+            text.append("They interrupted with this question:\n")
+                    .append(snapshot.question())
+                    .append("\n\n");
+        }
+        if (snapshot != null && snapshot.lastEventId() != null && !snapshot.lastEventId().isBlank()) {
+            text.append("Last event id: ").append(snapshot.lastEventId()).append('\n');
+        }
+        if (snapshot != null && !snapshot.spoken().isEmpty()) {
+            text.append("Recent spoken text:\n");
+            for (String line : snapshot.spoken()) {
+                text.append("- ").append(line).append('\n');
+            }
+        }
+        if (snapshot != null && !snapshot.board().isEmpty()) {
+            text.append("Board:\n");
+            for (var note : snapshot.board()) {
+                text.append("- ").append(note.mode()).append(": ").append(note.content()).append('\n');
+            }
+        }
+        if (snapshot != null && !snapshot.files().isEmpty()) {
+            text.append("Current files:\n");
+            for (var file : snapshot.files()) {
+                text.append("### ").append(file.path()).append(" (").append(file.language()).append(")\n");
+                text.append(file.content()).append("\n\n");
+            }
+        }
+        text.append(
+                """
+                Answer the question in context. You may write on the board, type or edit code, and run a Python/JS snippet. Then continue the remaining lesson from where they left off, or replan if needed. Reply with a JSON array of TutorEvent objects.
+                """);
+        return text.toString();
     }
 }

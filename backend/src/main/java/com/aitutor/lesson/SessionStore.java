@@ -19,7 +19,7 @@ public class SessionStore {
     public SessionState remove(String id) {
         SessionState state = sessions.remove(id);
         if (state != null) {
-            state.cancel().cancel();
+            state.stop();
         }
         return state;
     }

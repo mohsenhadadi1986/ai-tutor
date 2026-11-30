@@ -31,11 +31,14 @@ class LessonServiceTest {
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
 
         service.start(socket.session, "Spring Boot and Angular");
+        socket.awaitAskUserCount(1, 5);
+        service.answer(socket.session, "the HTTP response");
         socket.awaitTerminal(5);
 
         List<String> types = socket.messageTypes();
         assertEquals("session", types.getFirst());
         assertEquals("done", types.getLast());
+        assertTrue(socket.eventTexts().stream().anyMatch(text -> text.contains("You said: the HTTP response")));
         assertTrue(socket.eventCount() >= 8);
         assertTrue(
                 socket.eventTypes()
@@ -66,6 +69,50 @@ class LessonServiceTest {
         assertTrue(cancelled.await(5, TimeUnit.SECONDS));
         Thread.sleep(50);
         assertTrue(socket.messageTypes().stream().noneMatch("done"::equals));
+    }
+
+    @Test
+    void askUserDoesNotFinishUntilTheStudentAnswers() throws Exception {
+        RecordingSocket socket = RecordingSocket.open("s4");
+        LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
+        service.start(socket.session, "Spring Boot and Angular");
+        socket.awaitAskUserCount(1, 5);
+        Thread.sleep(80);
+        assertTrue(socket.messageTypes().stream().noneMatch("done"::equals));
+        service.answer(socket.session, "HTTP");
+        socket.awaitTerminal(5);
+        assertTrue(socket.eventIds().contains("wrap"));
+    }
+
+    @Test
+    void askCancelsTheStreamAndContinuesAfterAnAnswer() throws Exception {
+        RecordingSocket socket = RecordingSocket.open("s5");
+        LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
+        service.start(socket.session, "Spring Boot and Angular");
+        socket.awaitAskUserCount(1, 5);
+
+        service.ask(
+                socket.session,
+                LessonSnapshot.from(mapper.readTree(
+                        """
+                        {
+                          "question": "why this mapping?",
+                          "lastEventId": "java-mark",
+                          "files": [{"path": "Main.java", "language": "java", "content": "class Main {}"}],
+                          "board": [{"mode": "text", "content": "API"}],
+                          "spoken": ["Here is a tiny controller."]
+                        }
+                        """)));
+        socket.awaitEventText("You asked: why this mapping?", 5);
+        socket.awaitAskUserCount(2, 5);
+        service.answer(socket.session, "the HTTP response");
+        socket.awaitTerminal(5);
+
+        assertTrue(socket.eventIds().contains("q-ans"));
+        assertTrue(socket.eventIds().contains("q-board"));
+        assertTrue(socket.eventIds().contains("py-run"));
+        assertTrue(socket.eventIds().contains("wrap"));
+        assertTrue(socket.files().contains("examples/two_sum.py"));
     }
 
     @Test
@@ -131,6 +178,43 @@ class LessonServiceTest {
                 }
             }
             return files;
+        }
+
+        List<String> eventIds() throws Exception {
+            return eventNodes().stream().map(node -> node.path("id").asText()).toList();
+        }
+
+        List<String> eventTexts() throws Exception {
+            List<String> texts = new ArrayList<>();
+            for (JsonNode node : eventNodes()) {
+                if (node.hasNonNull("text")) {
+                    texts.add(node.path("text").asText());
+                }
+            }
+            return texts;
+        }
+
+        void awaitAskUserCount(int count, int seconds) throws Exception {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+            while (System.nanoTime() < deadline) {
+                long seen = eventTypes().stream().filter("ask_user"::equals).count();
+                if (seen >= count) {
+                    return;
+                }
+                Thread.sleep(15);
+            }
+            throw new AssertionError("Did not see " + count + " ask_user events");
+        }
+
+        void awaitEventText(String snippet, int seconds) throws Exception {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+            while (System.nanoTime() < deadline) {
+                if (eventTexts().stream().anyMatch(text -> text.contains(snippet))) {
+                    return;
+                }
+                Thread.sleep(15);
+            }
+            throw new AssertionError("Did not see event text: " + snippet);
         }
 
         private List<JsonNode> eventNodes() throws Exception {
