@@ -1,9 +1,12 @@
+export type FileOrigin = 'tutor' | 'user';
+
 export interface LessonFile {
   path: string;
   language: string;
   content: string;
   /** Last complete version the tutor typed. User edits change `content` only. */
   tutorContent?: string;
+  origin?: FileOrigin;
 }
 
 export interface FileReviewSnap {
@@ -12,6 +15,7 @@ export interface FileReviewSnap {
   content: string;
   tutorContent: string;
   diff: string;
+  origin?: FileOrigin;
 }
 
 export function lessonFilePath(file?: string, language?: string): string {
@@ -52,6 +56,62 @@ export function dirNameOf(path: string): string {
   return at > 0 ? path.slice(0, at) : '';
 }
 
+export function languageFromPath(path: string): string {
+  const name = fileNameOf(path).toLowerCase();
+  const at = name.lastIndexOf('.');
+  const ext = at >= 0 ? name.slice(at + 1) : '';
+  switch (ext) {
+    case 'py':
+      return 'python';
+    case 'java':
+      return 'java';
+    case 'ts':
+    case 'tsx':
+      return 'typescript';
+    case 'js':
+    case 'mjs':
+    case 'cjs':
+      return 'javascript';
+    case 'json':
+      return 'json';
+    case 'html':
+    case 'htm':
+      return 'html';
+    case 'css':
+      return 'css';
+    case 'md':
+      return 'markdown';
+    case 'xml':
+      return 'xml';
+    case 'yml':
+    case 'yaml':
+      return 'yaml';
+    case 'sh':
+      return 'shell';
+    default:
+      return 'plaintext';
+  }
+}
+
+export function uniqueLessonPath(files: readonly LessonFile[], wanted: string, language?: string): string {
+  const path = lessonFilePath(wanted, language);
+  if (!files.some((file) => file.path === path)) {
+    return path;
+  }
+  const at = path.lastIndexOf('.');
+  const stem = at >= 0 ? path.slice(0, at) : path;
+  const ext = at >= 0 ? path.slice(at) : '';
+  let n = 2;
+  while (files.some((file) => file.path === `${stem}-${n}${ext}`)) {
+    n++;
+  }
+  return `${stem}-${n}${ext}`;
+}
+
+export function isUserFile(file: Pick<LessonFile, 'origin'> | undefined): boolean {
+  return file?.origin === 'user';
+}
+
 export function upsertFile(files: LessonFile[], next: LessonFile): LessonFile[] {
   const index = files.findIndex((file) => file.path === next.path);
   if (index < 0) {
@@ -63,6 +123,7 @@ export function upsertFile(files: LessonFile[], next: LessonFile): LessonFile[] 
     ...previous,
     ...next,
     tutorContent: next.tutorContent ?? previous.tutorContent,
+    origin: next.origin ?? previous.origin,
   };
   return copy;
 }
@@ -104,6 +165,25 @@ export function reviewFiles(files: readonly LessonFile[]): FileReviewSnap[] {
       content: file.content,
       tutorContent,
       diff: fileDiff(tutorContent, file.content),
+      origin: file.origin === 'user' ? 'user' : 'tutor',
     };
   });
+}
+
+export function persistFilesPayload(files: readonly LessonFile[]): Array<{
+  name: string;
+  path: string;
+  language: string;
+  content: string;
+  tutorContent: string;
+  origin: FileOrigin;
+}> {
+  return files.map((file) => ({
+    name: file.path,
+    path: file.path,
+    language: file.language,
+    content: file.content ?? '',
+    tutorContent: file.tutorContent ?? file.content ?? '',
+    origin: file.origin === 'user' ? 'user' : 'tutor',
+  }));
 }

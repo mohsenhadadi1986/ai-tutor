@@ -12,7 +12,11 @@ public final class LessonDtos {
 
     public record LessonSummary(UUID id, String topic, Instant createdAt) {}
 
-    public record LessonFile(String name, String language, String content, String tutorContent) {}
+    public record LessonFile(String name, String language, String content, String tutorContent, String origin) {
+        public LessonFile(String name, String language, String content, String tutorContent) {
+            this(name, language, content, tutorContent, "tutor");
+        }
+    }
 
     public record UserProgress(String kind, Instant createdAt, JsonNode payload) {}
 

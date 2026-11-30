@@ -9,6 +9,7 @@ export interface SavedLessonFile {
   language: string;
   content: string;
   tutorContent?: string;
+  origin?: string;
 }
 
 export interface SavedLessonDetail {

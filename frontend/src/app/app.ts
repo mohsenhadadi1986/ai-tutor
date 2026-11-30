@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { BoardPane } from './board-pane';
 import { EditorPane } from './editor-pane';
 import { TerminalPane } from './terminal-pane';
@@ -25,8 +25,10 @@ export class App {
   private readonly session = inject(LessonSessionService);
   private readonly speech = inject(SpeechService);
   protected readonly playing = this.orchestrator.playing;
-  protected readonly transcript = this.orchestrator.transcript;
+  protected readonly spoken = this.session.spoken;
   protected readonly waitingForUser = this.orchestrator.waitingForUser;
+  protected readonly editorShare = signal(70);
+  private readonly talkLog = viewChild<ElementRef<HTMLElement>>('talkLog');
   protected readonly sessionOpen = this.lessons.sessionOpen;
   protected readonly listening = this.speech.listening;
   protected readonly error = this.lessons.error;
@@ -40,6 +42,45 @@ export class App {
     "I'm going to build a Java (Spring Boot) backend and an Angular frontend.",
   );
 
+  constructor() {
+    effect(() => {
+      this.spoken();
+      queueMicrotask(() => {
+        const el = this.talkLog()?.nativeElement;
+        if (el) {
+          el.scrollTop = el.scrollHeight;
+        }
+      });
+    });
+  }
+
+  protected workRows(): string {
+    const editor = this.editorShare();
+    return `minmax(0, ${editor}fr) 6px minmax(4.5rem, ${100 - editor}fr)`;
+  }
+
+  protected startSplit(event: PointerEvent): void {
+    event.preventDefault();
+    const work = (event.currentTarget as HTMLElement).parentElement;
+    if (!work) {
+      return;
+    }
+    const onMove = (move: PointerEvent) => {
+      const rect = work.getBoundingClientRect();
+      if (rect.height <= 0) {
+        return;
+      }
+      const pct = Math.round(((move.clientY - rect.top) / rect.height) * 100);
+      this.editorShare.set(Math.min(88, Math.max(45, pct)));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
   protected teach(event: Event): void {
     event.preventDefault();
     this.lessons.start(this.topic());
@@ -51,6 +92,7 @@ export class App {
     this.topic.set(detail.topic);
     this.lessons.title.set(detail.topic);
     this.lessons.error.set('');
+    this.lessons.rememberLesson(detail.id);
     this.orchestrator.restoreSaved(detail.events, toLessonFiles(detail.files));
   }
 

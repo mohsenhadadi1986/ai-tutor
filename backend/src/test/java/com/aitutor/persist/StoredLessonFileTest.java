@@ -28,5 +28,14 @@ class StoredLessonFileTest {
         StoredLessonFile file = StoredLessonFile.fromSnap(snap);
         assertEquals("print(2)", file.content());
         assertEquals("print(1)", file.tutorContent());
+        assertEquals("tutor", file.origin());
+    }
+
+    @Test
+    void keepsUserOriginFromASnapshot() {
+        LessonSnapshot.FileSnap snap =
+                new LessonSnapshot.FileSnap("notes.py", "python", "print(3)", "print(3)", "", "user");
+        StoredLessonFile file = StoredLessonFile.fromSnap(snap);
+        assertEquals("user", file.origin());
     }
 }

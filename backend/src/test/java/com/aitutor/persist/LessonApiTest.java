@@ -109,6 +109,24 @@ class LessonApiTest {
     }
 
     @Test
+    void restReplacesFilesIncludingUserCreatedOnes() {
+        UUID id = UUID.randomUUID();
+        store.create(id, "notes");
+        ResponseEntity<Void> put = http.exchange(
+                "/api/lessons/" + id + "/files",
+                org.springframework.http.HttpMethod.PUT,
+                new org.springframework.http.HttpEntity<>(List.of(
+                        new LessonDtos.LessonFile("main.py", "python", "print(1)", "print(1)", "tutor"),
+                        new LessonDtos.LessonFile("notes.py", "python", "print(2)", "print(2)", "user"))),
+                Void.class);
+        assertEquals(HttpStatus.NO_CONTENT, put.getStatusCode());
+        LessonDetail body = http.getForEntity("/api/lessons/" + id, LessonDetail.class).getBody();
+        assertEquals(2, body.files().size());
+        assertEquals("user", body.files().get(1).origin());
+        assertEquals("notes.py", body.files().get(1).name());
+    }
+
+    @Test
     void liveLessonIsSavedWithoutBlockingTheStream() throws Exception {
         RecordingSocket socket = RecordingSocket.open("persist-1");
         SessionState state = lessons.start(socket.session, "Spring Boot and Angular");

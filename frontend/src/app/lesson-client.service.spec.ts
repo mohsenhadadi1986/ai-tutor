@@ -69,6 +69,7 @@ describe('LessonClientService', () => {
         content: 'class Main {}',
         tutorContent: 'class Main {}',
         diff: '',
+        origin: 'tutor',
       },
     ]);
   });
@@ -122,6 +123,30 @@ describe('LessonClientService', () => {
     expect(orchestrator.pauseForStudent).toHaveBeenCalled();
   });
 
+  it('persists the current files over the live socket', () => {
+    const { client, socket, editor } = setup();
+    editor.files = () => [
+      {
+        path: 'notes.py',
+        language: 'python',
+        content: 'print(1)',
+        tutorContent: 'print(1)',
+        origin: 'user' as const,
+      },
+    ];
+    client.start('Spring');
+    socket.onopen?.(new Event('open'));
+    socket.onmessage?.(message({ type: 'session', sessionId: 'abc' }));
+    expect(client.persistedId()).toBe('abc');
+    client.persistFilesNow();
+    const payload = JSON.parse(socket.sent.at(-1) as string) as {
+      type: string;
+      files: Array<{ name: string; origin: string }>;
+    };
+    expect(payload.type).toBe('files');
+    expect(payload.files[0]).toMatchObject({ name: 'notes.py', origin: 'user' });
+  });
+
   it('answer unblocks ask_user and tells the backend', () => {
     const { client, orchestrator, socket } = setup();
     client.start('Spring');
@@ -134,6 +159,7 @@ describe('LessonClientService', () => {
 
 function setup(): {
   client: LessonClientService;
+  editor: { files: () => unknown[]; activePath: () => string; file: () => string };
   orchestrator: {
     beginLive: ReturnType<typeof vi.fn>;
     enqueue: ReturnType<typeof vi.fn>;
@@ -165,6 +191,7 @@ function setup(): {
     files: () => [{ path: 'Main.java', language: 'java', content: 'class Main {}' }],
     activePath: () => 'Main.java',
     file: () => 'Main.java',
+    onPersistFiles: undefined as ((handler: () => void) => void) | undefined,
   };
   const session = {
     boardNotes: () => [{ mode: 'text', content: 'API' }],
@@ -181,7 +208,7 @@ function setup(): {
     runner as never,
     () => socket,
   );
-  return { client, orchestrator, runner, socket };
+  return { client, orchestrator, runner, socket, editor };
 }
 
 function fakeSocket(): LessonSocket & { sent: string[]; closed: boolean } {

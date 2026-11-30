@@ -19,6 +19,10 @@ export class SavedLessonsService {
   delete(id: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`/api/lessons/${id}`));
   }
+
+  putFiles(id: string, files: SavedLessonFile[]): Promise<void> {
+    return firstValueFrom(this.http.put<void>(`/api/lessons/${id}/files`, files));
+  }
 }
 
 export function toLessonFiles(files: SavedLessonFile[]): LessonFile[] {
@@ -27,5 +31,6 @@ export function toLessonFiles(files: SavedLessonFile[]): LessonFile[] {
     language: file.language || 'plaintext',
     content: file.content ?? '',
     tutorContent: file.tutorContent ?? file.content ?? '',
+    origin: file.origin === 'user' ? 'user' : 'tutor',
   }));
 }

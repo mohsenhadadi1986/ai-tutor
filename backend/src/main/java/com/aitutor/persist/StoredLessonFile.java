@@ -2,8 +2,29 @@ package com.aitutor.persist;
 
 import com.aitutor.event.TutorEvent;
 import com.aitutor.lesson.LessonSnapshot;
+import com.aitutor.persist.LessonDtos.LessonFile;
 
-public record StoredLessonFile(String name, String language, String content, String tutorContent) {
+public record StoredLessonFile(String name, String language, String content, String tutorContent, String origin) {
+    public StoredLessonFile(String name, String language, String content, String tutorContent) {
+        this(name, language, content, tutorContent, "tutor");
+    }
+
+    public static StoredLessonFile fromDto(LessonFile file) {
+        if (file == null) {
+            return null;
+        }
+        String name = file.name() == null || file.name().isBlank() ? "" : file.name().trim();
+        if (name.isBlank()) {
+            return null;
+        }
+        return new StoredLessonFile(
+                name,
+                file.language() == null ? "" : file.language(),
+                file.content() == null ? "" : file.content(),
+                file.tutorContent() == null ? "" : file.tutorContent(),
+                originOf(file.origin()));
+    }
+
     public static StoredLessonFile fromEvent(TutorEvent event) {
         if (event == null || !"editor_type".equals(event.type())) {
             return null;
@@ -13,7 +34,7 @@ public record StoredLessonFile(String name, String language, String content, Str
                 : event.file().trim();
         String language = event.language() == null ? "" : event.language();
         String code = event.code() == null ? "" : event.code();
-        return new StoredLessonFile(name, language, code, code);
+        return new StoredLessonFile(name, language, code, code, "tutor");
     }
 
     public static StoredLessonFile fromSnap(LessonSnapshot.FileSnap snap) {
@@ -23,7 +44,11 @@ public record StoredLessonFile(String name, String language, String content, Str
         String language = snap.language() == null ? "" : snap.language();
         String content = snap.content() == null ? "" : snap.content();
         String tutor = snap.tutorContent() == null || snap.tutorContent().isBlank() ? content : snap.tutorContent();
-        return new StoredLessonFile(snap.path(), language, content, tutor);
+        return new StoredLessonFile(snap.path(), language, content, tutor, originOf(snap.origin()));
+    }
+
+    public static String originOf(String origin) {
+        return "user".equals(origin) ? "user" : "tutor";
     }
 
     static String defaultName(String language) {

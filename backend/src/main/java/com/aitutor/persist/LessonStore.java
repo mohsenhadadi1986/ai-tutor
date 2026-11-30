@@ -78,9 +78,33 @@ public class LessonStore {
         if (index < 0) {
             files.add(file);
         } else {
-            files.set(index, file);
+            StoredLessonFile previous = files.get(index);
+            String tutorContent = file.tutorContent();
+            if ((tutorContent == null || tutorContent.isBlank()) && previous.tutorContent() != null) {
+                tutorContent = previous.tutorContent();
+            }
+            String origin = "user".equals(previous.origin()) ? "user" : StoredLessonFile.originOf(file.origin());
+            files.set(
+                    index,
+                    new StoredLessonFile(file.name(), file.language(), file.content(), tutorContent, origin));
         }
         session.setFilesJson(write(files));
+        sessions.save(session);
+    }
+
+    @Transactional
+    public void replaceFiles(UUID lessonId, List<StoredLessonFile> files) {
+        LessonSessionEntity session = sessions.findById(lessonId).orElse(null);
+        if (session == null) {
+            return;
+        }
+        List<StoredLessonFile> clean = new ArrayList<>();
+        for (StoredLessonFile file : files) {
+            if (file != null && file.name() != null && !file.name().isBlank()) {
+                clean.add(file);
+            }
+        }
+        session.setFilesJson(write(clean));
         sessions.save(session);
     }
 
@@ -126,7 +150,12 @@ public class LessonStore {
             eventList.add(read(row.getEventJson(), TutorEvent.class));
         }
         List<LessonFile> files = readFiles(session.getFilesJson()).stream()
-                .map(file -> new LessonFile(file.name(), file.language(), file.content(), file.tutorContent()))
+                .map(file -> new LessonFile(
+                        file.name(),
+                        file.language(),
+                        file.content(),
+                        file.tutorContent(),
+                        StoredLessonFile.originOf(file.origin())))
                 .toList();
         List<UserProgress> history = new ArrayList<>();
         for (UserProgressEntity row : progress.findByLessonIdOrderByCreatedAtAscIdAsc(session.getId())) {

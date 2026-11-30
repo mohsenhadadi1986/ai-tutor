@@ -1,8 +1,10 @@
 package com.aitutor.persist;
 
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import com.aitutor.persist.LessonDtos.LessonFile;
 import com.aitutor.event.TutorEvent;
 import com.aitutor.lesson.LessonRecorder;
 import com.aitutor.lesson.SessionState;
@@ -39,6 +41,14 @@ public class AsyncLessonRecorder implements LessonRecorder {
     @Override
     public void progress(SessionState state, String kind, Object payload) {
         writer.execute(() -> run("progress", () -> store.addProgress(state.persistedId(), kind, payload)));
+    }
+
+    @Override
+    public void files(SessionState state, List<LessonFile> files) {
+        List<StoredLessonFile> snapshot = files == null
+                ? List.of()
+                : files.stream().map(StoredLessonFile::fromDto).filter(java.util.Objects::nonNull).toList();
+        writer.execute(() -> run("files", () -> store.replaceFiles(state.persistedId(), snapshot)));
     }
 
     private void run(String action, Runnable task) {

@@ -56,6 +56,7 @@ describe('App', () => {
             error: signal(''),
             title: signal('Lesson'),
             sessionOpen: signal(true),
+            rememberLesson: vi.fn(),
           },
         },
         {
@@ -69,6 +70,9 @@ describe('App', () => {
             typing: signal(false),
             select: vi.fn(),
             onUserEdit: vi.fn(),
+            createFile: vi.fn(),
+            renameFile: vi.fn(),
+            removeFile: vi.fn(),
           },
         },
         {

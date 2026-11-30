@@ -31,12 +31,18 @@ describe('SavedLessonsService', () => {
     const deleted = api.delete('1');
     http.expectOne('/api/lessons/1').flush(null);
     await deleted;
+
+    const saved = api.putFiles('1', [{ name: 'notes.py', language: 'python', content: 'print(1)', origin: 'user' }]);
+    http.expectOne('/api/lessons/1/files').flush(null);
+    await saved;
     http.verify();
   });
 
   it('maps saved files onto editor paths', () => {
     expect(
       toLessonFiles([{ name: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' }]),
-    ).toEqual([{ path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' }]);
+    ).toEqual([
+      { path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)', origin: 'tutor' },
+    ]);
   });
 });

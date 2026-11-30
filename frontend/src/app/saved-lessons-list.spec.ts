@@ -45,12 +45,18 @@ describe('SavedLessonsList', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.textContent).toContain('My lessons');
+    expect(fixture.nativeElement.textContent).not.toContain('binary search');
+
+    const toggle = fixture.nativeElement.querySelector('button.toggle') as HTMLButtonElement;
+    toggle.click();
+    fixture.detectChanges();
+
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('My lessons');
     expect(text).toContain('binary search');
     expect(text).toContain('two sum');
 
-    const open = fixture.nativeElement.querySelector('button.open') as HTMLButtonElement;
+    const open = fixture.nativeElement.querySelector('button.item') as HTMLButtonElement;
     open.click();
     await fixture.whenStable();
     expect(get).toHaveBeenCalledWith('1');
@@ -61,6 +67,8 @@ describe('SavedLessonsList', () => {
     const fixture = TestBed.createComponent(SavedLessonsList);
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button.toggle') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const del = fixture.nativeElement.querySelector('button.del') as HTMLButtonElement;

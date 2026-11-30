@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, NgZone, Optional, signal } from '@angular/core';
 import type { Terminal } from '@xterm/xterm';
 import type { FitAddon } from '@xterm/addon-fit';
 
@@ -10,6 +10,9 @@ export class TerminalService {
   private term: Terminal | null = null;
   private fit: FitAddon | null = null;
   private resize: (() => void) | null = null;
+  private fitFrame: number | null = null;
+
+  constructor(@Optional() private readonly zone: NgZone | null = null) {}
 
   async attach(host: HTMLElement): Promise<void> {
     if (this.term) {
@@ -47,10 +50,24 @@ export class TerminalService {
       if (current) {
         term.write(current.replace(/\n/g, '\r\n'));
       }
-      const onResize = () => fit.fit();
+      const onResize = () => this.scheduleFit();
       window.addEventListener('resize', onResize);
+      let observer: ResizeObserver | null = null;
+      const startObserver = () => {
+        if (typeof ResizeObserver === 'undefined') {
+          return;
+        }
+        observer = new ResizeObserver(onResize);
+        observer.observe(host);
+      };
+      if (this.zone) {
+        this.zone.runOutsideAngular(startObserver);
+      } else {
+        startObserver();
+      }
       this.resize = () => {
         window.removeEventListener('resize', onResize);
+        observer?.disconnect();
       };
       this.term = term;
       this.fit = fit;
@@ -82,6 +99,25 @@ export class TerminalService {
   clear(): void {
     this.text.set('');
     this.term?.clear();
-    this.fit?.fit();
+    this.scheduleFit();
+  }
+
+  private scheduleFit(): void {
+    if (this.fitFrame != null) {
+      return;
+    }
+    const run = () => {
+      this.fitFrame = null;
+      try {
+        this.fit?.fit();
+      } catch {
+        // host not laid out yet
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      this.fitFrame = requestAnimationFrame(run);
+      return;
+    }
+    run();
   }
 }

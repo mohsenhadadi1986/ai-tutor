@@ -94,6 +94,14 @@ public class LessonService {
         recorder.progress(state, "answer", Map.of("text", trimmed));
     }
 
+    public void saveFiles(WebSocketSession socket, List<com.aitutor.persist.LessonDtos.LessonFile> files) {
+        SessionState state = sessions.get(socket.getId());
+        if (state == null) {
+            return;
+        }
+        recorder.files(state, files == null ? List.of() : files);
+    }
+
     public void interrupt(String sessionId) {
         SessionState state = sessions.get(sessionId);
         if (state != null) {

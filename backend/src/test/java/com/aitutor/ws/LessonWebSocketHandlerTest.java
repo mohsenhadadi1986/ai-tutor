@@ -81,6 +81,23 @@ class LessonWebSocketHandlerTest {
     }
 
     @Test
+    void filesForwardsTheSnapshot() throws Exception {
+        LessonService lessons = mock(LessonService.class);
+        WebSocketSession session = mock(WebSocketSession.class);
+        LessonWebSocketHandler handler = new LessonWebSocketHandler(lessons, new ObjectMapper());
+
+        handler.handleTextMessage(
+                session,
+                new TextMessage(
+                        "{\"type\":\"files\",\"files\":[{\"path\":\"notes.py\",\"language\":\"python\",\"content\":\"print(1)\",\"origin\":\"user\"}]}"));
+
+        verify(lessons).saveFiles(org.mockito.ArgumentMatchers.eq(session), org.mockito.ArgumentMatchers.argThat(files ->
+                files.size() == 1
+                        && "notes.py".equals(files.getFirst().name())
+                        && "user".equals(files.getFirst().origin())));
+    }
+
+    @Test
     void closingTheSocketDropsTheSession() {
         LessonService lessons = mock(LessonService.class);
         WebSocketSession session = mock(WebSocketSession.class);

@@ -1,6 +1,14 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, NgZone, Optional, signal } from '@angular/core';
 import type * as Monaco from 'monaco-editor';
-import { LessonFile, hasUserEdits, lessonFilePath, upsertFile } from './lesson-files';
+import {
+  LessonFile,
+  hasUserEdits,
+  isUserFile,
+  languageFromPath,
+  lessonFilePath,
+  uniqueLessonPath,
+  upsertFile,
+} from './lesson-files';
 
 @Injectable({ providedIn: 'root' })
 export class EditorService {
@@ -21,14 +29,26 @@ export class EditorService {
   private typingPath = '';
   private applying = false;
   private userEditHandler: (() => void) | null = null;
+  private persistHandler: (() => void) | null = null;
+  private host: HTMLElement | null = null;
+  private observer: ResizeObserver | null = null;
+  private layoutFrame: number | null = null;
+  private lastWidth = 0;
+  private lastHeight = 0;
+
+  constructor(@Optional() private readonly zone: NgZone | null = null) {}
 
   async attach(element: HTMLElement): Promise<void> {
     if (this.editor) {
+      this.host = element;
+      this.observeHost(element);
+      this.layout();
       return;
     }
     const { loadMonaco } = await import('./monaco-loader');
     const monaco = await loadMonaco();
     this.monaco = monaco;
+    this.host = element;
     this.editor = monaco.editor.create(element, {
       value: this.text(),
       language: this.language,
@@ -38,10 +58,12 @@ export class EditorService {
       minimap: { enabled: false },
       fontSize: 15,
       scrollBeyondLastLine: false,
-      automaticLayout: true,
+      automaticLayout: false,
       padding: { top: 12 },
     });
     this.editor.onDidChangeModelContent(() => this.captureUserEdit());
+    this.observeHost(element);
+    this.layout();
     const active = this.activePath();
     if (active) {
       this.showPath(active);
@@ -73,6 +95,78 @@ export class EditorService {
     this.language = file.language;
     this.text.set(file.content);
     this.showPath(path);
+  }
+
+  createFile(rawName: string): LessonFile | null {
+    const wanted = lessonFilePath(rawName);
+    if (!wanted) {
+      return null;
+    }
+    const path = uniqueLessonPath(this.files(), wanted);
+    const language = languageFromPath(path);
+    const file: LessonFile = { path, language, content: '', tutorContent: '', origin: 'user' };
+    this.files.update((files) => upsertFile(files, file));
+    this.setEditable(true);
+    this.select(path);
+    this.persistHandler?.();
+    return file;
+  }
+
+  renameFile(path: string, rawName: string): LessonFile | null {
+    const current = this.files().find((item) => item.path === path);
+    if (!current || !isUserFile(current)) {
+      return null;
+    }
+    const nextPath = uniqueLessonPath(
+      this.files().filter((item) => item.path !== path),
+      lessonFilePath(rawName, current.language),
+      current.language,
+    );
+    if (!nextPath || nextPath === path) {
+      return current;
+    }
+    const language = languageFromPath(nextPath);
+    const renamed: LessonFile = { ...current, path: nextPath, language };
+    this.files.update((files) => files.map((item) => (item.path === path ? renamed : item)));
+    const model = this.models.get(path);
+    if (model) {
+      this.models.delete(path);
+      this.models.set(nextPath, model);
+      if (this.monaco) {
+        this.monaco.editor.setModelLanguage(model, language);
+      }
+    }
+    if (this.activePath() === path) {
+      this.select(nextPath);
+    }
+    this.persistHandler?.();
+    return renamed;
+  }
+
+  removeFile(path: string): boolean {
+    const current = this.files().find((item) => item.path === path);
+    if (!current || !isUserFile(current)) {
+      return false;
+    }
+    this.files.update((files) => files.filter((item) => item.path !== path));
+    const model = this.models.get(path);
+    model?.dispose();
+    this.models.delete(path);
+    if (this.activePath() === path) {
+      const next = this.files()[0];
+      if (next) {
+        this.select(next.path);
+      } else {
+        this.activePath.set('');
+        this.file.set('');
+        this.text.set('');
+        this.applying = true;
+        this.editor?.setValue('');
+        this.applying = false;
+      }
+    }
+    this.persistHandler?.();
+    return true;
   }
 
   async type(code: string, durationMs: number): Promise<void> {
@@ -144,6 +238,10 @@ export class EditorService {
     this.userEditHandler = handler;
   }
 
+  onPersistFiles(handler: (() => void) | null): void {
+    this.persistHandler = handler;
+  }
+
   applyUserEdit(path: string, content: string): void {
     const file = this.files().find((item) => item.path === path);
     if (!file) {
@@ -163,6 +261,7 @@ export class EditorService {
       language: file.language || 'plaintext',
       content: file.content ?? '',
       tutorContent: file.tutorContent ?? file.content ?? '',
+      origin: file.origin === 'user' ? ('user' as const) : ('tutor' as const),
     }));
     this.files.set(copy);
     const first = copy[0];
@@ -189,6 +288,56 @@ export class EditorService {
     );
   }
 
+  layout(): void {
+    const editor = this.editor;
+    const host = this.host;
+    if (!editor || !host) {
+      return;
+    }
+    const width = Math.floor(host.clientWidth);
+    const height = Math.floor(host.clientHeight);
+    if (width <= 0 || height <= 0) {
+      return;
+    }
+    if (width === this.lastWidth && height === this.lastHeight) {
+      return;
+    }
+    this.lastWidth = width;
+    this.lastHeight = height;
+    editor.layout({ width, height });
+  }
+
+  private observeHost(element: HTMLElement): void {
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const start = () => {
+      this.observer?.disconnect();
+      this.observer = new ResizeObserver(() => this.scheduleLayout());
+      this.observer.observe(element);
+    };
+    if (this.zone) {
+      this.zone.runOutsideAngular(start);
+    } else {
+      start();
+    }
+  }
+
+  private scheduleLayout(): void {
+    if (this.layoutFrame != null) {
+      return;
+    }
+    const frame = () => {
+      this.layoutFrame = null;
+      this.layout();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      this.layoutFrame = requestAnimationFrame(frame);
+      return;
+    }
+    frame();
+  }
+
   private captureUserEdit(): void {
     if (this.applying || !this.editable()) {
       return;
@@ -200,13 +349,16 @@ export class EditorService {
     }
     this.applyUserEdit(path, model.getValue());
     this.userEditHandler?.();
+    this.persistHandler?.();
   }
 
   private ensureFile(path: string, language: string): void {
     if (this.files().some((file) => file.path === path)) {
       return;
     }
-    this.files.update((files) => upsertFile(files, { path, language, content: '', tutorContent: '' }));
+    this.files.update((files) =>
+      upsertFile(files, { path, language, content: '', tutorContent: '', origin: 'tutor' }),
+    );
   }
 
   private writeFile(path: string, language: string, content: string, asTutor: boolean): void {
