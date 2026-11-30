@@ -1,4 +1,4 @@
-import { defaultFileName, lessonFilePath, upsertFile } from './lesson-files';
+import { defaultFileName, fileDiff, hasUserEdits, lessonFilePath, reviewFiles, upsertFile } from './lesson-files';
 
 describe('lesson file paths', () => {
   it('keeps a relative Java path and strips parent traversal', () => {
@@ -17,5 +17,22 @@ describe('lesson file paths', () => {
     const once = upsertFile([], { path: 'a.ts', language: 'typescript', content: 'a' });
     const twice = upsertFile(once, { path: 'a.ts', language: 'typescript', content: 'ab' });
     expect(twice).toEqual([{ path: 'a.ts', language: 'typescript', content: 'ab' }]);
+  });
+
+  it('keeps tutorContent when a user edit only sends content', () => {
+    const tutor = upsertFile([], { path: 'a.py', language: 'python', content: 'print(1)', tutorContent: 'print(1)' });
+    const edited = upsertFile(tutor, { path: 'a.py', language: 'python', content: 'print(2)' });
+    expect(edited[0].tutorContent).toBe('print(1)');
+    expect(hasUserEdits(edited[0])).toBe(true);
+  });
+
+  it('builds a line diff and a review snapshot', () => {
+    expect(fileDiff('a\nb', 'a\nc')).toBe('-b\n+c');
+    expect(fileDiff('same', 'same')).toBe('');
+    const snaps = reviewFiles([
+      { path: 'a.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' },
+    ]);
+    expect(snaps[0].diff).toBe('-print(1)\n+print(2)');
+    expect(snaps[0].tutorContent).toBe('print(1)');
   });
 });

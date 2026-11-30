@@ -5,28 +5,75 @@ import java.util.List;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Client snapshot sent with an interrupt question. Not part of the TutorEvent contract. */
+/** Client snapshot sent with an interrupt question or a code review. Not part of the TutorEvent contract. */
 public record LessonSnapshot(
-        String question, String lastEventId, List<FileSnap> files, List<BoardSnap> board, List<String> spoken) {
+        String question,
+        String lastEventId,
+        List<FileSnap> files,
+        List<BoardSnap> board,
+        List<String> spoken,
+        String reason,
+        LastRun lastRun,
+        String activePath) {
 
-    public record FileSnap(String path, String language, String content) {}
+    public LessonSnapshot(
+            String question, String lastEventId, List<FileSnap> files, List<BoardSnap> board, List<String> spoken) {
+        this(question, lastEventId, files, board, spoken, "", null, "");
+    }
+
+    public record FileSnap(String path, String language, String content, String tutorContent, String diff) {
+        public FileSnap(String path, String language, String content) {
+            this(path, language, content, "", "");
+        }
+
+        public boolean changed() {
+            if (diff != null && !diff.isBlank()) {
+                return true;
+            }
+            if (tutorContent == null || tutorContent.isBlank()) {
+                return false;
+            }
+            return !tutorContent.equals(content == null ? "" : content);
+        }
+    }
 
     public record BoardSnap(String mode, String content) {}
 
+    public record LastRun(String path, String language, String stdout, String stderr, String status) {
+        public boolean failed() {
+            return "error".equalsIgnoreCase(status);
+        }
+    }
+
     public static LessonSnapshot from(JsonNode node) {
         if (node == null || node.isNull() || node.isMissingNode()) {
-            return new LessonSnapshot("", "", List.of(), List.of(), List.of());
+            return new LessonSnapshot("", "", List.of(), List.of(), List.of(), "", null, "");
+        }
+        String reason = text(node, "reason");
+        if (reason.isEmpty() && "review".equalsIgnoreCase(text(node, "type"))) {
+            reason = "check";
         }
         return new LessonSnapshot(
                 text(node, "question"),
                 text(node, "lastEventId"),
                 files(node.get("files")),
                 board(node.get("board")),
-                spoken(node.get("spoken")));
+                spoken(node.get("spoken")),
+                reason,
+                lastRun(node.get("lastRun")),
+                text(node, "activePath"));
     }
 
     public boolean hasQuestion() {
         return question != null && !question.isBlank();
+    }
+
+    public boolean hasReview() {
+        if (reason == null || reason.isBlank()) {
+            return false;
+        }
+        String value = reason.toLowerCase();
+        return "check".equals(value) || "run_error".equals(value) || "exercise".equals(value) || "review".equals(value);
     }
 
     private static List<FileSnap> files(JsonNode node) {
@@ -39,7 +86,12 @@ public record LessonSnapshot(
             if (path.isEmpty()) {
                 continue;
             }
-            files.add(new FileSnap(path, text(item, "language"), clip(text(item, "content"), 12_000)));
+            files.add(new FileSnap(
+                    path,
+                    text(item, "language"),
+                    clip(text(item, "content"), 12_000),
+                    clip(text(item, "tutorContent"), 12_000),
+                    clip(text(item, "diff"), 8_000)));
             if (files.size() >= 20) {
                 break;
             }
@@ -79,6 +131,20 @@ public record LessonSnapshot(
             }
         }
         return List.copyOf(lines);
+    }
+
+    private static LastRun lastRun(JsonNode node) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        String path = text(node, "path");
+        String status = text(node, "status");
+        String stderr = clip(text(node, "stderr"), 2_000);
+        String stdout = clip(text(node, "stdout"), 2_000);
+        if (path.isEmpty() && status.isEmpty() && stderr.isEmpty() && stdout.isEmpty()) {
+            return null;
+        }
+        return new LastRun(path, text(node, "language"), stdout, stderr, status);
     }
 
     private static String text(JsonNode node, String field) {

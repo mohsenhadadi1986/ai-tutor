@@ -18,6 +18,12 @@ public interface LlmProvider {
         stream(topic, cancel, chunks);
     }
 
+    /** Review student edits (hint first, then a fix). */
+    default void review(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        followUp(topic, snapshot, cancel, chunks);
+    }
+
     default String id() {
         return getClass().getSimpleName();
     }

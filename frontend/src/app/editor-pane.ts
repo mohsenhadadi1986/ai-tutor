@@ -1,7 +1,8 @@
 import { afterNextRender, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { CodeRunnerService } from './code-runner.service';
-import { dirNameOf, fileNameOf } from './lesson-files';
+import { dirNameOf, fileNameOf, hasUserEdits } from './lesson-files';
 import { EditorService } from './editor.service';
+import { LessonClientService } from './lesson-client.service';
 import { OrchestratorService } from './orchestrator.service';
 
 @Component({
@@ -17,9 +18,10 @@ import { OrchestratorService } from './orchestrator.service';
                 type="button"
                 class="file"
                 [class.active]="item.path === activePath()"
+                [class.edited]="isEdited(item.path)"
                 (click)="select(item.path)"
               >
-                <span class="name">{{ fileName(item.path) }}</span>
+                <span class="name">{{ fileName(item.path) }}{{ isEdited(item.path) ? ' •' : '' }}</span>
                 @if (dirOf(item.path)) {
                   <span class="dir">{{ dirOf(item.path) }}</span>
                 }
@@ -31,6 +33,18 @@ import { OrchestratorService } from './orchestrator.service';
       <div class="editor">
         <div class="bar">
           <p class="label">{{ file() || 'Editor' }}</p>
+          <span class="mode" [class.your-turn]="studentTurn()">{{ modeLabel() }}</span>
+          @if (canTakeTurn()) {
+            <button type="button" class="turn" (click)="yourTurn()">Your turn</button>
+          }
+          <button
+            type="button"
+            class="check"
+            (click)="check()"
+            [disabled]="!canCheck()"
+          >
+            Check my code
+          </button>
           <button
             type="button"
             class="run"
@@ -95,6 +109,9 @@ import { OrchestratorService } from './orchestrator.service';
       color: #1c1408;
       background: #f5c16c;
     }
+    .file.edited:not(.active) {
+      box-shadow: inset 0 0 0 1px #f5c16c;
+    }
     .name {
       font-size: 13px;
       font-weight: 650;
@@ -114,6 +131,7 @@ import { OrchestratorService } from './orchestrator.service';
     .bar {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
       min-width: 0;
     }
@@ -128,6 +146,19 @@ import { OrchestratorService } from './orchestrator.service';
       min-width: 0;
       flex: 1;
     }
+    .mode {
+      flex: 0 0 auto;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: #9aa6b8;
+      white-space: nowrap;
+    }
+    .mode.your-turn {
+      color: #f5c16c;
+      font-weight: 650;
+    }
+    .turn,
+    .check,
     .run {
       flex: 0 0 auto;
       border: 0;
@@ -136,10 +167,20 @@ import { OrchestratorService } from './orchestrator.service';
       font: inherit;
       font-size: 12px;
       font-weight: 650;
-      color: #1c1408;
-      background: #f5c16c;
       cursor: pointer;
     }
+    .run {
+      color: #1c1408;
+      background: #f5c16c;
+    }
+    .turn,
+    .check {
+      color: #e7ecf3;
+      background: transparent;
+      box-shadow: inset 0 0 0 1px #3d4b60;
+    }
+    .turn:disabled,
+    .check:disabled,
     .run:disabled {
       cursor: default;
       opacity: 0.45;
@@ -169,25 +210,75 @@ export class EditorPane {
   private readonly editor = inject(EditorService);
   private readonly runner = inject(CodeRunnerService);
   private readonly orchestrator = inject(OrchestratorService);
+  private readonly lessons = inject(LessonClientService);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   protected readonly file = this.editor.file;
   protected readonly files = this.editor.files;
   protected readonly activePath = this.editor.activePath;
+  protected readonly studentTurn = computed(() => this.orchestrator.studentCanEdit());
   protected readonly canRun = computed(
-    () => this.files().length > 0 && !this.runner.running() && !this.orchestrator.playing(),
+    () => this.files().length > 0 && !this.runner.running() && this.studentTurn(),
+  );
+  protected readonly canCheck = computed(() => {
+    const files = this.files().length;
+    const turn = this.studentTurn();
+    return files > 0 && turn && this.lessons.canReview();
+  });
+  protected readonly canTakeTurn = computed(
+    () => this.files().length > 0 && this.orchestrator.playing() && !this.studentTurn(),
   );
 
   constructor() {
     afterNextRender(() => {
       void this.editor.attach(this.host().nativeElement);
     });
+    this.editor.onUserEdit(() => {
+      if (this.orchestrator.playing() && !this.studentTurn()) {
+        this.lessons.pauseForStudent();
+      }
+    });
   }
 
-  protected run(): void {
+  protected modeLabel(): string {
+    if (this.editor.typing()) {
+      return 'Tutor is typing';
+    }
+    if (this.studentTurn()) {
+      return 'Your turn';
+    }
+    if (this.orchestrator.playing()) {
+      return 'Tutor is teaching';
+    }
+    return '';
+  }
+
+  protected yourTurn(): void {
+    if (!this.canTakeTurn()) {
+      return;
+    }
+    this.lessons.pauseForStudent();
+  }
+
+  protected check(): void {
+    if (!this.canCheck()) {
+      return;
+    }
+    this.lessons.review(this.orchestrator.waitingForUser() ? 'exercise' : 'check');
+  }
+
+  protected async run(): Promise<void> {
     if (!this.canRun()) {
       return;
     }
-    void this.runner.run();
+    const record = await this.runner.run();
+    if (record.status === 'error' && this.lessons.canReview()) {
+      this.lessons.review('run_error');
+    }
+  }
+
+  protected isEdited(path: string): boolean {
+    const file = this.files().find((item) => item.path === path);
+    return !!file && hasUserEdits(file);
   }
 
   protected select(path: string): void {

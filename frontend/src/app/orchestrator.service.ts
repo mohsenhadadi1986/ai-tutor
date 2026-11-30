@@ -12,6 +12,7 @@ export class OrchestratorService {
   readonly transcript = signal('');
   readonly waitingForUser = signal(false);
   readonly lastEventId = signal('');
+  readonly pausedForStudent = signal(false);
 
   private token = 0;
   private incoming: TutorEvent[] = [];
@@ -62,14 +63,30 @@ export class OrchestratorService {
   interrupt(): void {
     this.resetPlayback(true);
     this.playing.set(false);
+    this.pausedForStudent.set(false);
+    this.editor.setEditable(false);
   }
 
   /** Stop current events, keep files/board, and wait for a follow-up stream. */
   holdForFollowUp(): void {
     this.resetPlayback(true);
+    this.pausedForStudent.set(false);
+    this.editor.setEditable(false);
     this.awaitingMore = true;
     this.playing.set(true);
     void this.drain(this.token);
+  }
+
+  /** Pause tutor typing so the student can edit without fighting the animation. */
+  pauseForStudent(): void {
+    this.resetPlayback(true);
+    this.pausedForStudent.set(true);
+    this.playing.set(false);
+    this.editor.setEditable(true);
+  }
+
+  studentCanEdit(): boolean {
+    return this.pausedForStudent() || this.waitingForUser() || (!this.playing() && this.editor.files().length > 0);
   }
 
   provideAnswer(text: string): void {
@@ -90,6 +107,7 @@ export class OrchestratorService {
     this.speechMs = null;
     this.activeGroup = false;
     this.waitingForUser.set(false);
+    this.pausedForStudent.set(false);
     const reply = this.userReply;
     this.userReply = null;
     this.wake();
@@ -176,6 +194,9 @@ export class OrchestratorService {
     } finally {
       if (token === this.token) {
         this.playing.set(false);
+        if (this.editor.files().length > 0) {
+          this.editor.setEditable(true);
+        }
       }
     }
   }
@@ -203,6 +224,8 @@ export class OrchestratorService {
       this.speechMs = handle.estimatedDurationMs;
       this.transcript.set(text);
       this.waitingForUser.set(true);
+      this.pausedForStudent.set(true);
+      this.editor.setEditable(true);
       this.currentTasks.push(
         handle.finished.then(() => this.waitForAnswer()),
       );
@@ -218,6 +241,8 @@ export class OrchestratorService {
       return;
     }
     if (event.type === 'editor_type') {
+      this.pausedForStudent.set(false);
+      this.editor.setEditable(false);
       this.editor.setLanguage(event.language ?? 'plaintext');
       this.editor.setFile(event.file);
       this.currentTasks.push(this.editor.type(event.code ?? '', this.durationFor(event, this.speechMs)));

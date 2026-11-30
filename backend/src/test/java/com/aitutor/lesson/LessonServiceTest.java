@@ -116,6 +116,42 @@ class LessonServiceTest {
     }
 
     @Test
+    void reviewStreamsAHintThenAFix() throws Exception {
+        RecordingSocket socket = RecordingSocket.open("s6");
+        LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
+        service.start(socket.session, "Spring Boot and Angular");
+        socket.awaitAskUserCount(1, 5);
+
+        String tutor = com.aitutor.llm.MockLesson.twoSumPython(9);
+        String broken = tutor.replace("if need in seen:", "if False:");
+        service.review(
+                socket.session,
+                LessonSnapshot.from(mapper.readTree(
+                        """
+                        {
+                          "type":"review",
+                          "reason":"check",
+                          "lastEventId":"check",
+                          "files":[{
+                            "path":"examples/two_sum.py",
+                            "language":"python",
+                            "content":%s,
+                            "tutorContent":%s
+                          }]
+                        }
+                        """
+                                .formatted(
+                                        mapper.writeValueAsString(broken), mapper.writeValueAsString(tutor)))));
+        socket.awaitEventText("Hint first", 5);
+        socket.awaitTerminal(5);
+
+        assertTrue(socket.eventIds().contains("review-hint"));
+        assertTrue(socket.eventIds().contains("review-code"));
+        assertTrue(socket.eventIds().contains("review-run"));
+        assertTrue(socket.eventTypes().contains("highlight"));
+    }
+
+    @Test
     void emptyTopicDoesNotStartASession() throws Exception {
         RecordingSocket socket = RecordingSocket.open("s3");
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);

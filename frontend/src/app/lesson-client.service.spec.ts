@@ -62,7 +62,64 @@ describe('LessonClientService', () => {
       lastEventId: 'java-intro',
       spoken: ['Here is a tiny controller.'],
     });
-    expect(payload.files).toEqual([{ path: 'Main.java', language: 'java', content: 'class Main {}' }]);
+    expect(payload.files).toEqual([
+      {
+        path: 'Main.java',
+        language: 'java',
+        content: 'class Main {}',
+        tutorContent: 'class Main {}',
+        diff: '',
+      },
+    ]);
+  });
+
+  it('review sends files, tutor diff, and last run over the open socket', () => {
+    const { client, orchestrator, socket, runner } = setup();
+    orchestrator.lastEventId.mockReturnValue('py-run');
+    runner.lastResult.mockReturnValue({
+      path: 'examples/two_sum.py',
+      language: 'python',
+      stdout: '',
+      stderr: 'SyntaxError: invalid syntax',
+      status: 'error',
+    });
+
+    client.start('Spring');
+    socket.onopen?.(new Event('open'));
+    client.review('run_error');
+
+    expect(orchestrator.holdForFollowUp).toHaveBeenCalled();
+    const payload = JSON.parse(socket.sent[1] as string) as {
+      type: string;
+      reason: string;
+      lastEventId: string;
+      files: Array<{ diff: string }>;
+      lastRun: { status: string; stderr: string };
+    };
+    expect(payload.type).toBe('review');
+    expect(payload.reason).toBe('run_error');
+    expect(payload.lastEventId).toBe('py-run');
+    expect(payload.lastRun).toMatchObject({ status: 'error', stderr: 'SyntaxError: invalid syntax' });
+    expect(payload.files[0].diff).toBe('');
+  });
+
+  it('canReview is true once the session is open and files exist', () => {
+    const { client, socket } = setup();
+    expect(client.canReview()).toBe(false);
+    client.start('Spring');
+    socket.onopen?.(new Event('open'));
+    expect(client.sessionOpen()).toBe(true);
+    expect(client.canReview()).toBe(true);
+  });
+
+  it('pauseForStudent cancels the tutor turn without closing the socket', () => {
+    const { client, orchestrator, socket } = setup();
+    client.start('Spring');
+    socket.onopen?.(new Event('open'));
+    client.pauseForStudent();
+    expect(socket.sent).toContain(JSON.stringify({ type: 'interrupt' }));
+    expect(socket.closed).toBe(false);
+    expect(orchestrator.pauseForStudent).toHaveBeenCalled();
   });
 
   it('answer unblocks ask_user and tells the backend', () => {
@@ -84,9 +141,12 @@ function setup(): {
     interrupt: ReturnType<typeof vi.fn>;
     holdForFollowUp: ReturnType<typeof vi.fn>;
     provideAnswer: ReturnType<typeof vi.fn>;
+    pauseForStudent: ReturnType<typeof vi.fn>;
     lastEventId: ReturnType<typeof vi.fn>;
     waitingForUser: ReturnType<typeof vi.fn>;
+    studentCanEdit: ReturnType<typeof vi.fn>;
   };
+  runner: { lastResult: ReturnType<typeof vi.fn> };
   socket: LessonSocket & { sent: string[]; closed: boolean };
 } {
   const orchestrator = {
@@ -96,24 +156,32 @@ function setup(): {
     interrupt: vi.fn(),
     holdForFollowUp: vi.fn(),
     provideAnswer: vi.fn(),
+    pauseForStudent: vi.fn(),
     lastEventId: vi.fn(() => ''),
     waitingForUser: vi.fn(() => false),
+    studentCanEdit: vi.fn(() => false),
   };
   const editor = {
     files: () => [{ path: 'Main.java', language: 'java', content: 'class Main {}' }],
+    activePath: () => 'Main.java',
+    file: () => 'Main.java',
   };
   const session = {
     boardNotes: () => [{ mode: 'text', content: 'API' }],
     spoken: () => ['Here is a tiny controller.'],
+  };
+  const runner = {
+    lastResult: vi.fn(() => null),
   };
   const socket = fakeSocket();
   const client = new LessonClientService(
     orchestrator as unknown as OrchestratorService,
     editor as never,
     session as never,
+    runner as never,
     () => socket,
   );
-  return { client, orchestrator, socket };
+  return { client, orchestrator, runner, socket };
 }
 
 function fakeSocket(): LessonSocket & { sent: string[]; closed: boolean } {

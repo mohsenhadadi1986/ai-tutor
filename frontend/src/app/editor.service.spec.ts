@@ -74,5 +74,32 @@ describe('EditorService', () => {
     expect(editor.files()[0]?.path).toBe('main.py');
     expect(editor.files()[0]?.content).toContain('two_sum');
   });
+
+  it('does not treat in-progress tutor typing as a student edit', async () => {
+    vi.useFakeTimers();
+    const editor = new EditorService();
+    editor.setLanguage('python');
+    const pending = editor.type('print(1)', 160);
+    expect(editor.files()[0].content).toBe('p');
+    expect(editor.files()[0].tutorContent).toBe('p');
+    expect(editor.editedFiles()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(400);
+    await pending;
+  });
+
+  it('keeps a tutor baseline when the student edits', async () => {
+    vi.useFakeTimers();
+    const editor = new EditorService();
+    editor.setLanguage('python');
+    const pending = editor.type('print(1)', 160);
+    await vi.advanceTimersByTimeAsync(400);
+    await pending;
+    expect(editor.files()[0].tutorContent).toBe('print(1)');
+    editor.applyUserEdit('main.py', 'print(2)');
+    expect(editor.text()).toBe('print(2)');
+    expect(editor.files()[0].content).toBe('print(2)');
+    expect(editor.files()[0].tutorContent).toBe('print(1)');
+    expect(editor.editedFiles()).toHaveLength(1);
+  });
 });
 

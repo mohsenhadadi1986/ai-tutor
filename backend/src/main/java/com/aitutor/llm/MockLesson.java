@@ -54,6 +54,107 @@ public final class MockLesson {
         return List.copyOf(events);
     }
 
+    public static List<TutorEvent> reviewCode(String topic, LessonSnapshot snapshot) {
+        LessonSnapshot.FileSnap python = pythonFile(snapshot);
+        LessonSnapshot.LastRun lastRun = snapshot == null ? null : snapshot.lastRun();
+        boolean runFailed = lastRun != null && lastRun.failed();
+        String student = python == null || python.content() == null ? "" : python.content();
+        boolean wants18 = student.contains("18");
+        String fix = twoSumPython(wants18 ? 18 : 9);
+        boolean looksWorking = student.contains("if need in seen") && student.contains("seen[num]");
+        boolean changed = python != null && python.changed();
+
+        if (!changed && !runFailed && looksWorking) {
+            return List.of(say(
+                    "review-ok",
+                    "Your code matches the tutor version. The lookup in seen is intact. Nice work — you can run it again whenever you want."));
+        }
+        if (looksWorking && !runFailed) {
+            List<TutorEvent> events = new ArrayList<>();
+            events.add(say(
+                    "review-ok",
+                    "That change still finds the complement in seen. I'll run it so we can see the new output."));
+            if (wants18 && !student.equals(fix)) {
+                events.add(code("review-code", fix));
+                events.add(mark("review-mark", List.of(4, 5, 13)));
+            }
+            events.add(new TutorEvent("review-run", "run", null, null, null, null, null, null, null, null, null));
+            events.add(say(
+                    "review-out",
+                    wants18
+                            ? "For target 18 the pair is 7 and 11, indices [1, 2]."
+                            : "The run still prints [0, 1] for target 9."));
+            return List.copyOf(events);
+        }
+
+        String hint = runFailed
+                ? "The run failed. Hint first: Python is pointing at a syntax or name error. Check colons, indentation, and that two_sum still builds the seen map before it returns."
+                : "Hint first: two_sum should ask `if need in seen` before it returns. If that lookup is gone, every pair looks missing.";
+        String board = runFailed ? "Hint: traceback first" : "Hint: if need in seen";
+        List<TutorEvent> events = new ArrayList<>();
+        events.add(say("review-hint", hint));
+        events.add(new TutorEvent(
+                "review-board", "board_write", true, null, "text", board, null, null, null, null, null));
+        events.add(say(
+                "review-fix-say",
+                "Here is the fix. Watch the seen lookup, then we will run it again."));
+        events.add(code("review-code", fix));
+        events.add(mark("review-mark", List.of(4, 5, 8)));
+        events.add(new TutorEvent("review-run", "run", null, null, null, null, null, null, null, null, null));
+        events.add(say(
+                "review-out",
+                wants18
+                        ? "Fixed. For [2, 7, 11, 15] and 18 the indices are [1, 2]."
+                        : "Fixed. For [2, 7, 11, 15] and 9 the indices are [0, 1]."));
+        return List.copyOf(events);
+    }
+
+    public static String twoSumPython(int target) {
+        return "def two_sum(nums, target):\n"
+                + "    seen = {}\n"
+                + "    for i, num in enumerate(nums):\n"
+                + "        need = target - num\n"
+                + "        if need in seen:\n"
+                + "            return [seen[need], i]\n"
+                + "        seen[num] = i\n"
+                + "    return []\n"
+                + "\n"
+                + "print(two_sum([2, 7, 11, 15], "
+                + target
+                + "))\n";
+    }
+
+    private static LessonSnapshot.FileSnap pythonFile(LessonSnapshot snapshot) {
+        if (snapshot == null) {
+            return null;
+        }
+        for (LessonSnapshot.FileSnap file : snapshot.files()) {
+            if (file.path() != null && file.path().endsWith(".py")) {
+                return file;
+            }
+            if ("python".equalsIgnoreCase(file.language())) {
+                return file;
+            }
+        }
+        if (!snapshot.files().isEmpty() && snapshot.activePath() != null) {
+            for (LessonSnapshot.FileSnap file : snapshot.files()) {
+                if (snapshot.activePath().equals(file.path())) {
+                    return file;
+                }
+            }
+        }
+        return snapshot.files().isEmpty() ? null : snapshot.files().getFirst();
+    }
+
+    private static TutorEvent code(String id, String python) {
+        return new TutorEvent(
+                id, "editor_type", null, null, null, null, "python", python, 80, null, "examples/two_sum.py");
+    }
+
+    private static TutorEvent mark(String id, List<Integer> lines) {
+        return new TutorEvent(id, "highlight", null, null, null, null, null, null, null, lines, null);
+    }
+
     private static TutorEvent say(String id, String text) {
         return new TutorEvent(id, "say", null, text, null, null, null, null, null, null, null);
     }
@@ -79,19 +180,7 @@ public final class MockLesson {
 
                 record Greeting(String message) {}
                 """;
-        String python =
-                """
-                def two_sum(nums, target):
-                    seen = {}
-                    for i, num in enumerate(nums):
-                        need = target - num
-                        if need in seen:
-                            return [seen[need], i]
-                        seen[num] = i
-                    return []
-
-                print(two_sum([2, 7, 11, 15], 9))
-                """;
+        String python = twoSumPython(9);
         String service =
                 """
                 import { HttpClient } from '@angular/common/http';
@@ -294,7 +383,7 @@ public final class MockLesson {
                         "check",
                         "ask_user",
                         null,
-                        "If Angular called /api/hello instead, what would break first: the TypeScript compile, or the HTTP response?",
+                        "Now you try: edit two_sum — break the seen lookup, or change the target to 18 — then press Check my code. I will hint first, then we can fix it together.",
                         null,
                         null,
                         null,

@@ -37,6 +37,8 @@ describe('App', () => {
             playing: signal(false),
             transcript: signal(''),
             waitingForUser: signal(false),
+            pausedForStudent: signal(false),
+            studentCanEdit: () => false,
           },
         },
         {
@@ -47,6 +49,9 @@ describe('App', () => {
             ask,
             answer,
             prepareAsk,
+            review: vi.fn(),
+            pauseForStudent: vi.fn(),
+            canReview: () => false,
             error: signal(''),
             title: signal('Lesson'),
             sessionOpen: signal(true),
@@ -59,7 +64,10 @@ describe('App', () => {
             file: signal(''),
             files: signal([]),
             activePath: signal(''),
+            editable: signal(false),
+            typing: signal(false),
             select: vi.fn(),
+            onUserEdit: vi.fn(),
           },
         },
         {
@@ -132,10 +140,15 @@ describe('App', () => {
   it('shows a Run button and a terminal panel', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
+    const labels = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).map((button) => button.textContent?.trim());
+    expect(labels).toContain('Run');
+    expect(labels).toContain('Check my code');
+    expect(labels).not.toContain('Your turn');
     const run = Array.from(
       fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
     ).find((button) => button.textContent?.trim() === 'Run');
-    expect(run).toBeTruthy();
     expect(run!.disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Terminal');
   });

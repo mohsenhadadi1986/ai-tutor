@@ -18,9 +18,10 @@ final class TeacherPrompt {
             5. After typing a file, highlight the key lines.
             6. After a self-contained runnable snippet (Python or plain JavaScript/TypeScript with a print or console.log), emit a run event so the student sees stdout. Then emit a say that explains that output. Do not set parallelWithPrev on run. The run uses the current editor file.
             7. Do not run Java, Spring Boot, or Angular project files. Those cannot execute in the browser. Skip run for them; the lesson continues.
-            8. Check understanding with a short ask_user after major sections. Events after that ask_user play only after the student answers.
+            8. Check understanding with a short ask_user after major sections. After a runnable snippet, you may also ask_user with a "now you try" exercise so the student can edit the code. Events after that ask_user play only after the student answers or sends a code review.
             9. If the student interrupts with a question, answer it first using the board, editor, and run as needed. Then continue the remaining plan, or replan if the question changes direction.
-            10. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
+            10. If the student sends a code review snapshot (edits and/or a failed run), do not continue the lecture yet. Teach the mistake: one short hint (say, optional board_write), then editor_type the fix for that file, highlight the changed lines, and run again if it is Python or JS. Praise a correct solution in one short say. Never dump the full answer in the first sentence.
+            11. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
 
             Whiteboard rules:
             - Each board_write content is ONE short line or label (under 40 characters). Never cram a whole outline into one string.
@@ -82,6 +83,60 @@ final class TeacherPrompt {
         text.append(
                 """
                 Answer the question in context. You may write on the board, type or edit code, and run a Python/JS snippet. Then continue the remaining lesson from where they left off, or replan if needed. Reply with a JSON array of TutorEvent objects.
+                """);
+        return text.toString();
+    }
+
+    static String reviewMessage(String topic, LessonSnapshot snapshot) {
+        StringBuilder text = new StringBuilder();
+        text.append("The student asked to learn:\n").append(topic == null ? "" : topic.strip()).append("\n\n");
+        text.append("They asked you to review their code");
+        if (snapshot != null && snapshot.reason() != null && !snapshot.reason().isBlank()) {
+            text.append(" (reason: ").append(snapshot.reason()).append(')');
+        }
+        text.append(".\n");
+        if (snapshot != null && snapshot.lastEventId() != null && !snapshot.lastEventId().isBlank()) {
+            text.append("Last event id: ").append(snapshot.lastEventId()).append('\n');
+        }
+        if (snapshot != null && snapshot.activePath() != null && !snapshot.activePath().isBlank()) {
+            text.append("Active file: ").append(snapshot.activePath()).append('\n');
+        }
+        if (snapshot != null && snapshot.lastRun() != null) {
+            var run = snapshot.lastRun();
+            text.append("Last run: status=")
+                    .append(run.status())
+                    .append(" file=")
+                    .append(run.path())
+                    .append('\n');
+            if (run.stdout() != null && !run.stdout().isBlank()) {
+                text.append("stdout:\n").append(run.stdout()).append('\n');
+            }
+            if (run.stderr() != null && !run.stderr().isBlank()) {
+                text.append("stderr:\n").append(run.stderr()).append('\n');
+            }
+        }
+        if (snapshot != null && !snapshot.spoken().isEmpty()) {
+            text.append("Recent spoken text:\n");
+            for (String line : snapshot.spoken()) {
+                text.append("- ").append(line).append('\n');
+            }
+        }
+        if (snapshot != null && !snapshot.files().isEmpty()) {
+            text.append("Files (student content vs tutor version):\n");
+            for (var file : snapshot.files()) {
+                text.append("### ").append(file.path()).append(" (").append(file.language()).append(")\n");
+                if (file.tutorContent() != null && !file.tutorContent().isBlank()) {
+                    text.append("Tutor version:\n").append(file.tutorContent()).append("\n\n");
+                }
+                text.append("Student version:\n").append(file.content()).append("\n\n");
+                if (file.diff() != null && !file.diff().isBlank()) {
+                    text.append("Diff vs tutor:\n").append(file.diff()).append("\n\n");
+                }
+            }
+        }
+        text.append(
+                """
+                Review like a teacher. Hint first. Then type the fix with editor_type, highlight the changed lines, and run again if the file is Python or JS. If the student is already correct, praise them briefly and skip the rewrite. Reply with a JSON array of TutorEvent objects.
                 """);
         return text.toString();
     }

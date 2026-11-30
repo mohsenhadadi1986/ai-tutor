@@ -1,9 +1,13 @@
 import { Inject, Injectable, InjectionToken, Optional, signal } from '@angular/core';
+import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
+import { reviewFiles } from './lesson-files';
 import { LessonSocket, openLessonSocket } from './lesson-socket';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
 import { TutorEvent } from './tutor-event';
+
+export type ReviewReason = 'check' | 'run_error' | 'exercise';
 
 export type LessonSocketFactory = (url?: string) => LessonSocket;
 
@@ -27,6 +31,7 @@ export class LessonClientService {
     private readonly orchestrator: OrchestratorService,
     private readonly editor: EditorService,
     private readonly session: LessonSessionService,
+    private readonly runner: CodeRunnerService,
     @Optional() @Inject(LESSON_SOCKET_FACTORY) openSocket?: LessonSocketFactory,
   ) {
     this.openSocket = openSocket ?? openLessonSocket;
@@ -118,8 +123,38 @@ export class LessonClientService {
     }
   }
 
+  pauseForStudent(): void {
+    if (!this.canAsk() || this.orchestrator.studentCanEdit()) {
+      this.orchestrator.pauseForStudent();
+      return;
+    }
+    try {
+      this.socket?.send(JSON.stringify({ type: 'interrupt' }));
+    } catch {
+      // already closed
+    }
+    this.orchestrator.pauseForStudent();
+  }
+
+  review(reason: ReviewReason = 'check'): void {
+    if (!this.canReview()) {
+      this.error.set('Start a lesson before asking the tutor to check your code.');
+      return;
+    }
+    this.error.set('');
+    this.pendingFollowUp = false;
+    this.orchestrator.holdForFollowUp();
+    this.socket?.send(JSON.stringify(this.reviewSnapshot(reason)));
+  }
+
   canAsk(): boolean {
-    return this.live && this.socket !== null;
+    return this.sessionOpen() && this.socket !== null;
+  }
+
+  canReview(): boolean {
+    const open = this.sessionOpen();
+    const files = this.editor.files().length;
+    return open && this.socket !== null && files > 0;
   }
 
   private snapshot(question: string): Record<string, unknown> {
@@ -127,7 +162,29 @@ export class LessonClientService {
       type: 'ask',
       question,
       lastEventId: this.orchestrator.lastEventId(),
-      files: this.editor.files(),
+      files: reviewFiles(this.editor.files()),
+      board: this.session.boardNotes(),
+      spoken: this.session.spoken().slice(-8),
+    };
+  }
+
+  private reviewSnapshot(reason: ReviewReason): Record<string, unknown> {
+    const lastRun = this.runner.lastResult();
+    return {
+      type: 'review',
+      reason,
+      lastEventId: this.orchestrator.lastEventId(),
+      activePath: this.editor.activePath() || this.editor.file(),
+      files: reviewFiles(this.editor.files()),
+      lastRun: lastRun
+        ? {
+            path: lastRun.path,
+            language: lastRun.language,
+            stdout: lastRun.stdout,
+            stderr: lastRun.stderr,
+            status: lastRun.status,
+          }
+        : null,
       board: this.session.boardNotes(),
       spoken: this.session.spoken().slice(-8),
     };

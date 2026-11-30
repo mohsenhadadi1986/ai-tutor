@@ -36,4 +36,38 @@ class LessonSnapshotTest {
     void emptyQuestionIsNotAnAsk() {
         assertFalse(LessonSnapshot.from(null).hasQuestion());
     }
+
+    @Test
+    void parsesAReviewSnapshotWithDiffAndLastRun() throws Exception {
+        LessonSnapshot snapshot = LessonSnapshot.from(new ObjectMapper()
+                .readTree(
+                        """
+                        {
+                          "type": "review",
+                          "reason": "run_error",
+                          "lastEventId": "py-run",
+                          "activePath": "examples/two_sum.py",
+                          "files": [{
+                            "path": "examples/two_sum.py",
+                            "language": "python",
+                            "content": "print(1",
+                            "tutorContent": "print(1)",
+                            "diff": "-print(1)\\n+print(1"
+                          }],
+                          "lastRun": {
+                            "path": "examples/two_sum.py",
+                            "language": "python",
+                            "stdout": "",
+                            "stderr": "SyntaxError",
+                            "status": "error"
+                          }
+                        }
+                        """));
+        assertTrue(snapshot.hasReview());
+        assertEquals("run_error", snapshot.reason());
+        assertEquals("examples/two_sum.py", snapshot.activePath());
+        assertTrue(snapshot.files().getFirst().changed());
+        assertTrue(snapshot.lastRun().failed());
+        assertEquals("SyntaxError", snapshot.lastRun().stderr());
+    }
 }

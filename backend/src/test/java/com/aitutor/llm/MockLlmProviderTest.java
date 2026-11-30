@@ -48,4 +48,38 @@ class MockLlmProviderTest {
         assertTrue(events.stream().anyMatch(event -> "py-run".equals(event.id())));
         assertTrue(events.stream().noneMatch(event -> "java-code".equals(event.id())));
     }
+
+    @Test
+    void reviewHintsThenTypesAFixForBrokenStudentCode() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
+        List<TutorEvent> events = new ArrayList<>();
+        String tutor = MockLesson.twoSumPython(9);
+        String broken = tutor.replace("if need in seen:", "if False:");
+        LessonSnapshot snapshot = LessonSnapshot.from(mapper.readTree(
+                """
+                {
+                  "type":"review",
+                  "reason":"check",
+                  "files":[{
+                    "path":"examples/two_sum.py",
+                    "language":"python",
+                    "content":%s,
+                    "tutorContent":%s,
+                    "diff":"-if need in seen:\\n+if False:"
+                  }]
+                }
+                """
+                        .formatted(
+                                mapper.writeValueAsString(broken), mapper.writeValueAsString(tutor))));
+        new MockLlmProvider(mapper, 20)
+                .review("Spring", snapshot, new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
+        events.addAll(parser.finish());
+
+        assertTrue(events.getFirst().text().toLowerCase().contains("hint"));
+        assertTrue(events.stream().anyMatch(event -> "review-code".equals(event.id())));
+        assertTrue(events.stream().anyMatch(event -> "highlight".equals(event.type())));
+        assertTrue(events.stream().anyMatch(event -> "run".equals(event.type())));
+        assertTrue(events.stream().anyMatch(event -> event.code() != null && event.code().contains("if need in seen")));
+    }
 }
