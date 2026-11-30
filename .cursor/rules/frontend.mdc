@@ -1,0 +1,9 @@
+---
+description: Angular code in /frontend
+globs: frontend/**/*.ts
+alwaysApply: false
+---
+
+- Standalone Angular. Keep components, services, and `*.spec.ts` files focused on the current PLAN.md step.
+- Run `corepack npm@11.21.1 test` from `/frontend` and fix failures before finishing.
+- Do not put API keys or other secrets in frontend code. LLM calls stay on the backend.

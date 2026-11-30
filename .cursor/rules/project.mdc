@@ -1,0 +1,10 @@
+---
+description: How to work in this repo
+alwaysApply: true
+---
+
+- Work one PLAN.md step at a time. Do not start the next step.
+- Write a short plan (max 5 lines) before coding.
+- Keep diffs small and focused.
+- Run tests and fix failures yourself.
+- Keep output concise.

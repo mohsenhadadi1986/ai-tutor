@@ -1,0 +1,4 @@
+{
+  "name": "AI Tutor",
+  "install": "corepack npm@11.21.1 ci --prefix frontend && corepack npm@11.21.1 run build --prefix frontend && chmod +x backend/mvnw && ./backend/mvnw -B -f backend/pom.xml -DskipTests package"
+}
