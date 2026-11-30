@@ -19,3 +19,27 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/aitutor}
+      DB_USER: ${DB_USER:-aitutor}
+      DB_PASSWORD: ${DB_PASSWORD:-aitutor}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: aitutor
+      POSTGRES_USER: ${DB_USER:-aitutor}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-aitutor}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d aitutor"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

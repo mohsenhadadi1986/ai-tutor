@@ -1,4 +1,13 @@
-import { defaultFileName, fileDiff, hasUserEdits, lessonFilePath, reviewFiles, upsertFile } from './lesson-files';
+import {
+  defaultFileName,
+  fileDiff,
+  hasUserEdits,
+  languageFromPath,
+  lessonFilePath,
+  reviewFiles,
+  uniqueLessonPath,
+  upsertFile,
+} from './lesson-files';
 
 describe('lesson file paths', () => {
   it('keeps a relative Java path and strips parent traversal', () => {
@@ -34,5 +43,15 @@ describe('lesson file paths', () => {
     ]);
     expect(snaps[0].diff).toBe('-print(1)\n+print(2)');
     expect(snaps[0].tutorContent).toBe('print(1)');
+    expect(snaps[0].origin).toBe('tutor');
+  });
+
+  it('infers language and unique names from a path', () => {
+    expect(languageFromPath('src/App.ts')).toBe('typescript');
+    expect(languageFromPath('notes.py')).toBe('python');
+    const first = uniqueLessonPath([], 'notes.py');
+    const second = uniqueLessonPath([{ path: 'notes.py', language: 'python', content: '' }], 'notes.py');
+    expect(first).toBe('notes.py');
+    expect(second).toBe('notes-2.py');
   });
 });

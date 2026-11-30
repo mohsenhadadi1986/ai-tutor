@@ -11,6 +11,7 @@ import com.aitutor.llm.LlmProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -22,12 +23,19 @@ public class LessonService {
     private final LlmProvider llm;
     private final SessionStore sessions;
     private final ObjectMapper mapper;
+    private final LessonRecorder recorder;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
-    public LessonService(LlmProvider llm, SessionStore sessions, ObjectMapper mapper) {
+    LessonService(LlmProvider llm, SessionStore sessions, ObjectMapper mapper) {
+        this(llm, sessions, mapper, new LessonRecorder() {});
+    }
+
+    @Autowired
+    public LessonService(LlmProvider llm, SessionStore sessions, ObjectMapper mapper, LessonRecorder recorder) {
         this.llm = llm;
         this.sessions = sessions;
         this.mapper = mapper;
+        this.recorder = recorder == null ? new LessonRecorder() {} : recorder;
     }
 
     public SessionState start(WebSocketSession socket, String topic) {
@@ -39,8 +47,9 @@ public class LessonService {
         }
         SessionState state = new SessionState(socket.getId(), trimmed);
         sessions.put(state);
+        recorder.started(state);
         StreamCancel cancel = state.beginTurn();
-        send(socket, Map.of("type", "session", "sessionId", state.id(), "provider", llm.id()));
+        send(socket, Map.of("type", "session", "sessionId", state.persistedId().toString(), "provider", llm.id()));
         workers.execute(() -> generate(socket, state, cancel, null));
         return state;
     }
@@ -55,6 +64,7 @@ public class LessonService {
             interrupt(socket.getId());
             return;
         }
+        recorder.progress(state, "edit", snapshot);
         StreamCancel cancel = state.beginTurn();
         workers.execute(() -> generate(socket, state, cancel, snapshot));
     }
@@ -65,8 +75,10 @@ public class LessonService {
             send(socket, Map.of("type", "error", "message", "No lesson is running."));
             return;
         }
+        LessonSnapshot review = snapshot == null ? emptyReview() : snapshot;
+        recorder.progress(state, "review", review);
         StreamCancel cancel = state.beginTurn();
-        workers.execute(() -> generate(socket, state, cancel, snapshot == null ? emptyReview() : snapshot));
+        workers.execute(() -> generate(socket, state, cancel, review));
     }
 
     public void answer(WebSocketSession socket, String text) {
@@ -79,6 +91,15 @@ public class LessonService {
             return;
         }
         state.completeAnswer(trimmed);
+        recorder.progress(state, "answer", Map.of("text", trimmed));
+    }
+
+    public void saveFiles(WebSocketSession socket, List<com.aitutor.persist.LessonDtos.LessonFile> files) {
+        SessionState state = sessions.get(socket.getId());
+        if (state == null) {
+            return;
+        }
+        recorder.files(state, files == null ? List.of() : files);
     }
 
     public void interrupt(String sessionId) {
@@ -123,6 +144,7 @@ public class LessonService {
                 return;
             }
             state.add(event);
+            recorder.event(state, event);
             send(socket, Map.of("type", "event", "event", event));
             if (!"ask_user".equals(event.type())) {
                 continue;
@@ -133,6 +155,7 @@ public class LessonService {
             }
             TutorEvent ack = ackEvent(event.id(), answer);
             state.add(ack);
+            recorder.event(state, ack);
             send(socket, Map.of("type", "event", "event", ack));
         }
     }

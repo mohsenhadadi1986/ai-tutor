@@ -83,6 +83,33 @@ export class BoardService {
     this.generation++;
     this.marks.set([]);
   }
+
+  restore(notes: Array<{ mode: BoardMode; content: string }>): void {
+    this.clear();
+    const marks: BoardMark[] = [];
+    for (const note of notes) {
+      const layout = layoutBoardMark(note.mode, note.content);
+      const top = nextTop(marks);
+      marks.push({
+        id: String(this.nextId++),
+        mode: note.mode,
+        content: note.content,
+        lines: layout.lines,
+        revealed: layout.lines.join('\n'),
+        revealedLines: [...layout.lines],
+        progress: 1,
+        top,
+        height: layout.height,
+        width: layout.width,
+        textX: layout.textX,
+        textBaseline: layout.textBaseline,
+        lineHeight: layout.lineHeight,
+        arrowY: layout.arrowY,
+        arrowWidth: layout.arrowWidth,
+      });
+    }
+    this.marks.set(marks);
+  }
 }
 
 function nextTop(marks: BoardMark[]): number {

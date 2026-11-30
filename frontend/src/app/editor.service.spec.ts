@@ -101,5 +101,51 @@ describe('EditorService', () => {
     expect(editor.files()[0].tutorContent).toBe('print(1)');
     expect(editor.editedFiles()).toHaveLength(1);
   });
+
+  it('restores saved files including the tutor baseline', () => {
+    const editor = new EditorService();
+    editor.restore([
+      { path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' },
+    ]);
+    expect(editor.files()).toEqual([
+      {
+        path: 'main.py',
+        language: 'python',
+        content: 'print(2)',
+        tutorContent: 'print(1)',
+        origin: 'tutor',
+      },
+    ]);
+    expect(editor.activePath()).toBe('main.py');
+    expect(editor.text()).toBe('print(2)');
+    expect(editor.editable()).toBe(true);
+  });
+
+  it('creates, renames, and deletes user files only', () => {
+    const editor = new EditorService();
+    const persist = vi.fn();
+    editor.onPersistFiles(persist);
+    editor.restore([{ path: 'main.py', language: 'python', content: 'print(1)', origin: 'tutor' }]);
+    expect(editor.removeFile('main.py')).toBe(false);
+
+    const created = editor.createFile('notes.py');
+    expect(created).toEqual({
+      path: 'notes.py',
+      language: 'python',
+      content: '',
+      tutorContent: '',
+      origin: 'user',
+    });
+    expect(editor.activePath()).toBe('notes.py');
+    expect(editor.createFile('notes.py')?.path).toBe('notes-2.py');
+    expect(persist).toHaveBeenCalledTimes(2);
+
+    editor.renameFile('notes.py', 'memo.py');
+    expect(editor.files().map((file) => file.path)).toContain('memo.py');
+    expect(editor.files().find((file) => file.path === 'memo.py')?.origin).toBe('user');
+    expect(editor.removeFile('memo.py')).toBe(true);
+    expect(editor.files().some((file) => file.path === 'memo.py')).toBe(false);
+    expect(persist).toHaveBeenCalledTimes(4);
+  });
 });
 

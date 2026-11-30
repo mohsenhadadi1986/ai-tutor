@@ -5,6 +5,7 @@ import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
 import { LessonClientService } from './lesson-client.service';
 import { OrchestratorService } from './orchestrator.service';
+import { SavedLessonsService } from './saved-lessons.service';
 import { SpeechService } from './speech.service';
 import { TerminalService } from './terminal.service';
 
@@ -55,6 +56,7 @@ describe('App', () => {
             error: signal(''),
             title: signal('Lesson'),
             sessionOpen: signal(true),
+            rememberLesson: vi.fn(),
           },
         },
         {
@@ -68,6 +70,9 @@ describe('App', () => {
             typing: signal(false),
             select: vi.fn(),
             onUserEdit: vi.fn(),
+            createFile: vi.fn(),
+            renameFile: vi.fn(),
+            removeFile: vi.fn(),
           },
         },
         {
@@ -88,6 +93,14 @@ describe('App', () => {
             transcript: signal(''),
             listen: speechListen,
             abort: speechAbort,
+          },
+        },
+        {
+          provide: SavedLessonsService,
+          useValue: {
+            list: () => Promise.resolve([]),
+            get: vi.fn(),
+            delete: vi.fn(),
           },
         },
         {
@@ -113,6 +126,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Lesson');
     expect(compiled.querySelector('input')?.placeholder).toBe('What do you want to learn?');
+    expect(compiled.textContent).toContain('My lessons');
   });
 
   it('starts a backend lesson from the topic form', () => {

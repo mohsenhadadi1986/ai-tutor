@@ -1,6 +1,6 @@
-import { afterNextRender, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { CodeRunnerService } from './code-runner.service';
-import { dirNameOf, fileNameOf, hasUserEdits } from './lesson-files';
+import { dirNameOf, fileNameOf, hasUserEdits, isUserFile } from './lesson-files';
 import { EditorService } from './editor.service';
 import { LessonClientService } from './lesson-client.service';
 import { OrchestratorService } from './orchestrator.service';
@@ -8,28 +8,68 @@ import { OrchestratorService } from './orchestrator.service';
 @Component({
   selector: 'app-editor',
   template: `
-    <section class="wrap" [class.with-tree]="files().length > 0">
-      @if (files().length > 0) {
-        <nav class="tree" aria-label="Lesson files">
+    <section class="wrap with-tree">
+      <nav class="tree" aria-label="Lesson files">
+        <div class="tree-bar">
           <p class="label">Files</p>
-          <div class="tabs">
-            @for (item of files(); track item.path) {
-              <button
-                type="button"
-                class="file"
-                [class.active]="item.path === activePath()"
-                [class.edited]="isEdited(item.path)"
-                (click)="select(item.path)"
-              >
-                <span class="name">{{ fileName(item.path) }}{{ isEdited(item.path) ? ' •' : '' }}</span>
-                @if (dirOf(item.path)) {
-                  <span class="dir">{{ dirOf(item.path) }}</span>
+          <button type="button" class="add" (click)="startCreate()" aria-label="Add file">+</button>
+        </div>
+        <div class="tabs">
+          @if (creating()) {
+            <input
+              #createInput
+              class="name-input"
+              type="text"
+              [value]="draft()"
+              (input)="draft.set($any($event.target).value)"
+              (keydown.enter)="commitCreate()"
+              (keydown.escape)="cancelCreate()"
+              (blur)="commitCreate()"
+              placeholder="name.py"
+              aria-label="New file name"
+            />
+          }
+          @for (item of files(); track item.path) {
+            @if (renaming() === item.path) {
+              <input
+                class="name-input"
+                type="text"
+                [value]="renameDraft()"
+                (input)="renameDraft.set($any($event.target).value)"
+                (keydown.enter)="commitRename(item.path)"
+                (keydown.escape)="cancelRename()"
+                (blur)="commitRename(item.path)"
+                [attr.aria-label]="'Rename ' + fileName(item.path)"
+              />
+            } @else {
+              <div class="row">
+                <button
+                  type="button"
+                  class="file"
+                  [class.active]="item.path === activePath()"
+                  [class.edited]="isEdited(item.path)"
+                  (click)="select(item.path)"
+                >
+                  <span class="name">{{ fileName(item.path) }}{{ isEdited(item.path) ? ' •' : '' }}</span>
+                  @if (dirOf(item.path)) {
+                    <span class="dir">{{ dirOf(item.path) }}</span>
+                  }
+                </button>
+                @if (isUserCreated(item.path)) {
+                  <div class="file-actions">
+                    <button type="button" class="icon" (click)="startRename(item.path, $event)" aria-label="Rename file">
+                      Rename
+                    </button>
+                    <button type="button" class="icon" (click)="remove(item.path, $event)" aria-label="Delete file">
+                      Delete
+                    </button>
+                  </div>
                 }
-              </button>
+              </div>
             }
-          </div>
-        </nav>
-      }
+          }
+        </div>
+      </nav>
       <div class="editor">
         <div class="bar">
           <p class="label">{{ file() || 'Editor' }}</p>
@@ -68,11 +108,8 @@ import { OrchestratorService } from './orchestrator.service';
       height: 100%;
       min-height: 0;
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: minmax(11rem, 13.5rem) minmax(0, 1fr);
       gap: 8px;
-    }
-    .wrap.with-tree {
-      grid-template-columns: minmax(9.5rem, 12.5rem) minmax(0, 1fr);
     }
     .tree,
     .editor {
@@ -82,6 +119,33 @@ import { OrchestratorService } from './orchestrator.service';
       flex-direction: column;
       gap: 8px;
     }
+    .tree-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tree-bar .label {
+      flex: 1;
+    }
+    .add,
+    .icon {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 650;
+      color: #e7ecf3;
+      background: transparent;
+      box-shadow: inset 0 0 0 1px #3d4b60;
+      cursor: pointer;
+    }
+    .add {
+      font-size: 16px;
+      line-height: 1;
+      padding: 0 8px;
+    }
     .tabs {
       min-height: 0;
       flex: 1;
@@ -90,12 +154,27 @@ import { OrchestratorService } from './orchestrator.service';
       flex-direction: column;
       gap: 4px;
     }
+    .row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      min-width: 0;
+    }
+    .file-actions {
+      display: flex;
+      gap: 4px;
+    }
+    .file-actions .icon {
+      flex: 1;
+    }
     .file {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 2px;
-      width: 100%;
+      flex: 1;
+      min-width: 0;
       border: 0;
       border-radius: 8px;
       padding: 8px 10px;
@@ -127,6 +206,18 @@ import { OrchestratorService } from './orchestrator.service';
       text-overflow: ellipsis;
       white-space: nowrap;
       max-width: 100%;
+    }
+    .name-input {
+      box-sizing: border-box;
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 13px;
+      color: #e7ecf3;
+      background: #1a2230;
+      box-shadow: inset 0 0 0 1px #f5c16c;
     }
     .bar {
       display: flex;
@@ -188,9 +279,10 @@ import { OrchestratorService } from './orchestrator.service';
     .host {
       min-height: 0;
       flex: 1;
+      overflow: hidden;
     }
     @media (max-width: 860px) {
-      .wrap.with-tree {
+      .wrap {
         grid-template-columns: 1fr;
         grid-template-rows: auto minmax(0, 1fr);
       }
@@ -203,6 +295,9 @@ import { OrchestratorService } from './orchestrator.service';
         min-width: 9rem;
         width: auto;
       }
+      .row {
+        min-width: 11rem;
+      }
     }
   `,
 })
@@ -212,9 +307,14 @@ export class EditorPane {
   private readonly orchestrator = inject(OrchestratorService);
   private readonly lessons = inject(LessonClientService);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
+  private readonly createInput = viewChild<ElementRef<HTMLInputElement>>('createInput');
   protected readonly file = this.editor.file;
   protected readonly files = this.editor.files;
   protected readonly activePath = this.editor.activePath;
+  protected readonly creating = signal(false);
+  protected readonly draft = signal('');
+  protected readonly renaming = signal('');
+  protected readonly renameDraft = signal('');
   protected readonly studentTurn = computed(() => this.orchestrator.studentCanEdit());
   protected readonly canRun = computed(
     () => this.files().length > 0 && !this.runner.running() && this.studentTurn(),
@@ -281,8 +381,66 @@ export class EditorPane {
     return !!file && hasUserEdits(file);
   }
 
+  protected isUserCreated(path: string): boolean {
+    return isUserFile(this.files().find((item) => item.path === path));
+  }
+
   protected select(path: string): void {
     this.editor.select(path);
+  }
+
+  protected startCreate(): void {
+    this.cancelRename();
+    this.creating.set(true);
+    this.draft.set('');
+    setTimeout(() => this.createInput()?.nativeElement.focus());
+  }
+
+  protected commitCreate(): void {
+    if (!this.creating()) {
+      return;
+    }
+    const name = this.draft().trim();
+    this.creating.set(false);
+    this.draft.set('');
+    if (!name) {
+      return;
+    }
+    this.editor.createFile(name);
+  }
+
+  protected cancelCreate(): void {
+    this.creating.set(false);
+    this.draft.set('');
+  }
+
+  protected startRename(path: string, event: Event): void {
+    event.stopPropagation();
+    this.cancelCreate();
+    this.renaming.set(path);
+    this.renameDraft.set(fileNameOf(path));
+  }
+
+  protected commitRename(path: string): void {
+    if (this.renaming() !== path) {
+      return;
+    }
+    const name = this.renameDraft().trim();
+    this.cancelRename();
+    if (!name) {
+      return;
+    }
+    this.editor.renameFile(path, name);
+  }
+
+  protected cancelRename(): void {
+    this.renaming.set('');
+    this.renameDraft.set('');
+  }
+
+  protected remove(path: string, event: Event): void {
+    event.stopPropagation();
+    this.editor.removeFile(path);
   }
 
   protected fileName(path: string): string {

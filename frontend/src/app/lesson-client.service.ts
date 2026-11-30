@@ -1,10 +1,11 @@
 import { Inject, Injectable, InjectionToken, Optional, signal } from '@angular/core';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
-import { reviewFiles } from './lesson-files';
+import { persistFilesPayload, reviewFiles } from './lesson-files';
 import { LessonSocket, openLessonSocket } from './lesson-socket';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
+import { SavedLessonsService } from './saved-lessons.service';
 import { TutorEvent } from './tutor-event';
 
 export type ReviewReason = 'check' | 'run_error' | 'exercise';
@@ -21,11 +22,14 @@ export class LessonClientService {
   readonly error = signal('');
   readonly title = signal('Lesson');
   readonly sessionOpen = signal(false);
+  readonly persistedId = signal('');
 
   private socket: LessonSocket | null = null;
   private live = false;
   private pendingFollowUp = false;
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly openSocket: LessonSocketFactory;
+  private readonly saved: SavedLessonsService | null;
 
   constructor(
     private readonly orchestrator: OrchestratorService,
@@ -33,8 +37,13 @@ export class LessonClientService {
     private readonly session: LessonSessionService,
     private readonly runner: CodeRunnerService,
     @Optional() @Inject(LESSON_SOCKET_FACTORY) openSocket?: LessonSocketFactory,
+    @Optional() saved?: SavedLessonsService,
   ) {
     this.openSocket = openSocket ?? openLessonSocket;
+    this.saved = saved ?? null;
+    if (typeof this.editor.onPersistFiles === 'function') {
+      this.editor.onPersistFiles(() => this.schedulePersistFiles());
+    }
   }
 
   start(topic: string): void {
@@ -46,6 +55,7 @@ export class LessonClientService {
     this.interrupt();
     this.error.set('');
     this.title.set(trimmed);
+    this.persistedId.set('');
     this.live = true;
     this.sessionOpen.set(true);
     this.orchestrator.beginLive();
@@ -72,6 +82,7 @@ export class LessonClientService {
 
   interrupt(): void {
     this.pendingFollowUp = false;
+    this.clearPersistTimer();
     const socket = this.socket;
     this.socket = null;
     this.live = false;
@@ -157,6 +168,42 @@ export class LessonClientService {
     return open && this.socket !== null && files > 0;
   }
 
+  rememberLesson(id: string): void {
+    this.persistedId.set(id);
+  }
+
+  persistFilesNow(): void {
+    this.clearPersistTimer();
+    this.persistFiles();
+  }
+
+  private schedulePersistFiles(): void {
+    this.clearPersistTimer();
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      this.persistFiles();
+    }, 300);
+  }
+
+  private clearPersistTimer(): void {
+    if (this.persistTimer != null) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+  }
+
+  private persistFiles(): void {
+    const files = persistFilesPayload(this.editor.files());
+    if (this.socket && this.live) {
+      this.socket.send(JSON.stringify({ type: 'files', files }));
+      return;
+    }
+    const id = this.persistedId();
+    if (id && this.saved) {
+      void this.saved.putFiles(id, files);
+    }
+  }
+
   private snapshot(question: string): Record<string, unknown> {
     return {
       type: 'ask',
@@ -191,10 +238,15 @@ export class LessonClientService {
   }
 
   private handleMessage(raw: string): void {
-    let message: { type?: string; event?: TutorEvent; message?: string };
+    let message: { type?: string; event?: TutorEvent; message?: string; sessionId?: string };
     try {
-      message = JSON.parse(raw) as { type?: string; event?: TutorEvent; message?: string };
+      message = JSON.parse(raw) as { type?: string; event?: TutorEvent; message?: string; sessionId?: string };
     } catch {
+      return;
+    }
+    if (message.type === 'session' && message.sessionId) {
+      this.persistedId.set(message.sessionId);
+      this.persistFiles();
       return;
     }
     if (message.type === 'event' && message.event) {

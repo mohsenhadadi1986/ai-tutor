@@ -1,7 +1,11 @@
 package com.aitutor.ws;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.aitutor.lesson.LessonService;
 import com.aitutor.lesson.LessonSnapshot;
+import com.aitutor.persist.LessonDtos.LessonFile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -45,9 +49,40 @@ public class LessonWebSocketHandler extends TextWebSocketHandler {
             lessons.answer(session, node.path("text").asText(""));
             return;
         }
+        if ("files".equals(type)) {
+            lessons.saveFiles(session, filesFrom(node.path("files")));
+            return;
+        }
         if ("interrupt".equals(type)) {
             lessons.interrupt(session.getId());
         }
+    }
+
+    private static List<LessonFile> filesFrom(JsonNode node) {
+        List<LessonFile> files = new ArrayList<>();
+        if (node == null || !node.isArray()) {
+            return files;
+        }
+        for (JsonNode item : node) {
+            String name = text(item, "name");
+            if (name.isBlank()) {
+                name = text(item, "path");
+            }
+            if (name.isBlank()) {
+                continue;
+            }
+            files.add(new LessonFile(
+                    name,
+                    text(item, "language"),
+                    text(item, "content"),
+                    text(item, "tutorContent"),
+                    text(item, "origin")));
+        }
+        return files;
+    }
+
+    private static String text(JsonNode node, String field) {
+        return node == null ? "" : node.path(field).asText("");
     }
 
     @Override

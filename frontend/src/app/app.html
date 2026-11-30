@@ -33,6 +33,7 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  <app-saved-lessons (opened)="openSaved($event)" />
   <form class="ask" (submit)="submitQuestion($event)">
     <label>
       <span class="sr">{{ waitingForUser() ? 'Answer the tutor' : 'Ask a question' }}</span>
@@ -61,11 +62,30 @@
       </button>
     </div>
   </form>
-  <p class="transcript" aria-live="polite">{{ transcript() || 'Ask for a topic. The tutor plans, draws on the board, then types the code.' }}</p>
   <div class="stage">
-    <app-board />
-    <div class="work">
+    <div class="teach">
+      <section class="talk" aria-label="Tutor explanations">
+        <p class="label">Tutor</p>
+        <div class="log" #talkLog>
+          @if (spoken().length === 0) {
+            <p class="placeholder">Ask for a topic. The tutor plans, draws on the board, then types the code.</p>
+          } @else {
+            @for (line of spoken(); track $index) {
+              <p>{{ line }}</p>
+            }
+          }
+        </div>
+      </section>
+      <app-board />
+    </div>
+    <div class="work" [style.grid-template-rows]="workRows()">
       <app-editor />
+      <button
+        type="button"
+        class="split"
+        (pointerdown)="startSplit($event)"
+        aria-label="Resize editor and terminal"
+      ></button>
       <app-terminal />
     </div>
   </div>

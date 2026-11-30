@@ -21,9 +21,13 @@ public record LessonSnapshot(
         this(question, lastEventId, files, board, spoken, "", null, "");
     }
 
-    public record FileSnap(String path, String language, String content, String tutorContent, String diff) {
+    public record FileSnap(String path, String language, String content, String tutorContent, String diff, String origin) {
         public FileSnap(String path, String language, String content) {
-            this(path, language, content, "", "");
+            this(path, language, content, "", "", "");
+        }
+
+        public FileSnap(String path, String language, String content, String tutorContent, String diff) {
+            this(path, language, content, tutorContent, diff, "");
         }
 
         public boolean changed() {
@@ -91,7 +95,8 @@ public record LessonSnapshot(
                     text(item, "language"),
                     clip(text(item, "content"), 12_000),
                     clip(text(item, "tutorContent"), 12_000),
-                    clip(text(item, "diff"), 8_000)));
+                    clip(text(item, "diff"), 8_000),
+                    text(item, "origin")));
             if (files.size() >= 20) {
                 break;
             }

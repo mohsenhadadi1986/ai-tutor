@@ -10,6 +10,8 @@ docker compose up --build
 
 Open http://localhost:4200, keep or edit **What do you want to learn?**, and press **Teach**. **Interrupt** stops the lesson. **Ask** (typed) or **Mic** interrupts mid-lesson: the frontend sends the question plus a snapshot (last event id, files, board, recent speech) over the same `/ws/lesson` socket. The backend cancels the current stream, answers in context, then continues the remaining plan. When the tutor emits `ask_user`, playback pauses until you type or speak an answer.
 
+Lessons are saved asynchronously to Postgres (topic, event stream, files, and student edits/reviews). **My lessons** lists them so you can reopen one (board, editor, and files come back; zip download still works) or delete it. The live `/ws/lesson` path does not wait on the database.
+
 Browser SpeechRecognition (Web Speech API) is used when the browser provides it. There is always a typed-question fallback. Cloud agents cannot test the microphone; use the typed field or unit-test mocks. Mic permission denied does not pause the lesson; interrupt happens when speech is detected or when you press Ask.
 
 The editor keeps every typed file for the session, with a tutor baseline per file so student edits stay separate. While the tutor is typing, the editor is locked (`Tutor is teaching`). **Your turn** pauses tutor typing and unlocks the editor. After `ask_user` (“now you try…”) or when the lesson is idle, the editor is already unlocked.
@@ -34,6 +36,9 @@ Keys stay on the backend. Never put them in the frontend or commit them.
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible root (include `/v1`). The backend POSTs `{base}/chat/completions`. |
 | `LLM_MODEL` | `gpt-4o-mini` | Model id for that endpoint. |
 | `LLM_PROVIDER` | `auto` | `auto` uses the mock when there is no key, otherwise the OpenAI-compatible client. Set `mock` to force the sample lesson. |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/aitutor` | JDBC URL. Compose uses `jdbc:postgresql://postgres:5432/aitutor`. |
+| `DB_USER` | `aitutor` | Postgres user. |
+| `DB_PASSWORD` | `aitutor` | Postgres password (local default only). |
 
 Copy `.env.example` to `.env` before `docker compose up`, or export the variables. On startup the backend logs `provider`, the **host** of `LLM_BASE_URL`, and `model`. It never logs the key.
 
@@ -59,11 +64,11 @@ Cursor does **not** expose a chat-completions API that this tutor can call. The 
 
 ## Run locally without Docker
 
-Backend (Java 21):
+Backend (Java 21, needs Postgres — `docker compose up postgres` is enough):
 
 ```bash
 cd backend
-./mvnw spring-boot:run
+DB_URL=jdbc:postgresql://localhost:5432/aitutor DB_USER=aitutor DB_PASSWORD=aitutor ./mvnw spring-boot:run
 ```
 
 Frontend (npm 11.21.1; the dev server proxies `/ws` to port 8080):
