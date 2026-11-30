@@ -38,15 +38,42 @@ public class LessonService {
         }
         SessionState state = new SessionState(socket.getId(), trimmed);
         sessions.put(state);
+        StreamCancel cancel = state.beginTurn();
         send(socket, Map.of("type", "session", "sessionId", state.id(), "provider", llm.id()));
-        workers.execute(() -> generate(socket, state));
+        workers.execute(() -> generate(socket, state, cancel, null));
         return state;
+    }
+
+    public void ask(WebSocketSession socket, LessonSnapshot snapshot) {
+        SessionState state = sessions.get(socket.getId());
+        if (state == null) {
+            send(socket, Map.of("type", "error", "message", "No lesson is running."));
+            return;
+        }
+        if (snapshot == null || !snapshot.hasQuestion()) {
+            interrupt(socket.getId());
+            return;
+        }
+        StreamCancel cancel = state.beginTurn();
+        workers.execute(() -> generate(socket, state, cancel, snapshot));
+    }
+
+    public void answer(WebSocketSession socket, String text) {
+        SessionState state = sessions.get(socket.getId());
+        if (state == null) {
+            return;
+        }
+        String trimmed = text == null ? "" : text.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        state.completeAnswer(trimmed);
     }
 
     public void interrupt(String sessionId) {
         SessionState state = sessions.get(sessionId);
         if (state != null) {
-            state.cancel().cancel();
+            state.stop();
         }
     }
 
@@ -54,16 +81,21 @@ public class LessonService {
         sessions.remove(sessionId);
     }
 
-    private void generate(WebSocketSession socket, SessionState state) {
+    private void generate(WebSocketSession socket, SessionState state, StreamCancel cancel, LessonSnapshot snapshot) {
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
         try {
-            llm.stream(state.topic(), state.cancel(), chunk -> emit(socket, state, parser.push(chunk)));
-            emit(socket, state, parser.finish());
-            if (!state.cancel().get()) {
+            LlmProvider.ChunkConsumer chunks = chunk -> emit(socket, state, cancel, parser.push(chunk));
+            if (snapshot != null && snapshot.hasQuestion()) {
+                llm.followUp(state.topic(), snapshot, cancel, chunks);
+            } else {
+                llm.stream(state.topic(), cancel, chunks);
+            }
+            emit(socket, state, cancel, parser.finish());
+            if (!cancel.get()) {
                 send(socket, Map.of("type", "done"));
             }
         } catch (Exception ex) {
-            if (state.cancel().get()) {
+            if (cancel.get()) {
                 return;
             }
             log.warn("Lesson stream failed for session {}", state.id(), ex);
@@ -71,14 +103,41 @@ public class LessonService {
         }
     }
 
-    private void emit(WebSocketSession socket, SessionState state, Iterable<TutorEvent> events) throws IOException {
+    private void emit(WebSocketSession socket, SessionState state, StreamCancel cancel, Iterable<TutorEvent> events)
+            throws IOException {
         for (TutorEvent event : events) {
-            if (state.cancel().get()) {
+            if (cancel.get()) {
                 return;
             }
             state.add(event);
             send(socket, Map.of("type", "event", "event", event));
+            if (!"ask_user".equals(event.type())) {
+                continue;
+            }
+            String answer = state.awaitAnswer();
+            if (cancel.get() || answer == null || answer.isBlank()) {
+                return;
+            }
+            TutorEvent ack = ackEvent(event.id(), answer);
+            state.add(ack);
+            send(socket, Map.of("type", "event", "event", ack));
         }
+    }
+
+    private static TutorEvent ackEvent(String askId, String answer) {
+        String id = askId == null || askId.isBlank() ? "ack" : "ack-" + askId;
+        return new TutorEvent(
+                id,
+                "say",
+                null,
+                "You said: " + answer.trim() + ". Let's continue.",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
     }
 
     private void send(WebSocketSession socket, Object payload) {

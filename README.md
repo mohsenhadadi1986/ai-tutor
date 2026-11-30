@@ -8,7 +8,9 @@ When you ask the tutor to teach a topic, it plans a lesson, speaks, draws on a w
 docker compose up --build
 ```
 
-Open http://localhost:4200, keep or edit **What do you want to learn?**, and press **Teach**. Interrupt cancels speech and the backend stream for that session.
+Open http://localhost:4200, keep or edit **What do you want to learn?**, and press **Teach**. **Interrupt** stops the lesson. **Ask** (typed) or **Mic** interrupts mid-lesson: the frontend sends the question plus a snapshot (last event id, files, board, recent speech) over the same `/ws/lesson` socket. The backend cancels the current stream, answers in context, then continues the remaining plan. When the tutor emits `ask_user`, playback pauses until you type or speak an answer.
+
+Browser SpeechRecognition (Web Speech API) is used when the browser provides it. There is always a typed-question fallback. Cloud agents cannot test the microphone; use the typed field or unit-test mocks. Mic permission denied does not pause the lesson; interrupt happens when speech is detected or when you press Ask.
 
 The editor keeps every typed file for the session. Switch files from the list beside the editor. After a self-contained snippet, the tutor emits a **run** event: Python runs in-browser via Pyodide (lazy-loaded in a Web Worker), and plain JavaScript/TypeScript runs in a sandboxed worker. Java, Spring Boot, and Angular project files print `not runnable in the browser yet` in the terminal and the lesson continues. There is no server-side execution.
 
@@ -16,7 +18,7 @@ The editor keeps every typed file for the session. Switch files from the list be
 
 The first Python run downloads the Pyodide runtime from jsDelivr (needs network). Later runs reuse it until you start a new lesson.
 
-With no API key, the backend streams a deterministic Java + Angular sample lesson, then a Python Two Sum snippet that it runs in the browser.
+With no API key, the backend streams a deterministic Java + Angular sample lesson, then a Python Two Sum snippet that it runs in the browser. That mock also answers interrupt questions and waits on `ask_user` so the Ask / Answer flow can be tested without a key.
 
 ## LLM configuration
 

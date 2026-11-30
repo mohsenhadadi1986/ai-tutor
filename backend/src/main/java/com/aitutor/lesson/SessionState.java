@@ -1,15 +1,19 @@
 package com.aitutor.lesson;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 
 import com.aitutor.event.TutorEvent;
 
 public final class SessionState {
     private final String id;
     private final String topic;
-    private final StreamCancel cancel = new StreamCancel();
     private final List<TutorEvent> events = new CopyOnWriteArrayList<>();
+    private final Object lock = new Object();
+    private StreamCancel cancel = new StreamCancel();
+    private CompletableFuture<String> pendingAnswer;
 
     public SessionState(String id, String topic) {
         this.id = id;
@@ -25,7 +29,50 @@ public final class SessionState {
     }
 
     public StreamCancel cancel() {
-        return cancel;
+        synchronized (lock) {
+            return cancel;
+        }
+    }
+
+    public StreamCancel beginTurn() {
+        synchronized (lock) {
+            cancel.cancel();
+            finishAnswer(null);
+            cancel = new StreamCancel();
+            return cancel;
+        }
+    }
+
+    public void stop() {
+        synchronized (lock) {
+            cancel.cancel();
+            finishAnswer(null);
+        }
+    }
+
+    public String awaitAnswer() {
+        CompletableFuture<String> future;
+        synchronized (lock) {
+            if (cancel.get()) {
+                return null;
+            }
+            pendingAnswer = new CompletableFuture<>();
+            future = pendingAnswer;
+        }
+        try {
+            return future.get();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (ExecutionException ex) {
+            return null;
+        }
+    }
+
+    public void completeAnswer(String text) {
+        synchronized (lock) {
+            finishAnswer(text);
+        }
     }
 
     public List<TutorEvent> events() {
@@ -34,5 +81,12 @@ public final class SessionState {
 
     public void add(TutorEvent event) {
         events.add(event);
+    }
+
+    private void finishAnswer(String text) {
+        if (pendingAnswer != null) {
+            pendingAnswer.complete(text);
+            pendingAnswer = null;
+        }
     }
 }

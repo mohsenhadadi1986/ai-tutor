@@ -1,13 +1,62 @@
 package com.aitutor.llm;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.aitutor.event.TutorEvent;
+import com.aitutor.lesson.LessonSnapshot;
 
 /** Deterministic Java + Angular sample used when no LLM key is configured. */
 public final class MockLesson {
 
     private MockLesson() {}
+
+    public static List<TutorEvent> remaining(String topic, String lastEventId) {
+        List<TutorEvent> all = projectLesson(topic);
+        if (lastEventId == null || lastEventId.isBlank()) {
+            return all;
+        }
+        for (int i = 0; i < all.size(); i++) {
+            if (lastEventId.equals(all.get(i).id())) {
+                return List.copyOf(all.subList(i + 1, all.size()));
+            }
+        }
+        return all;
+    }
+
+    public static List<TutorEvent> answerQuestion(String topic, LessonSnapshot snapshot) {
+        String question = snapshot == null || snapshot.question() == null ? "" : snapshot.question().strip();
+        String at = snapshot == null || snapshot.lastEventId() == null || snapshot.lastEventId().isBlank()
+                ? "the start"
+                : snapshot.lastEventId();
+        String board = question.length() <= 32 ? question : question.substring(0, 32);
+        List<TutorEvent> events = new ArrayList<>();
+        events.add(say(
+                "q-ans",
+                "You asked: "
+                        + question
+                        + ". We are at "
+                        + at
+                        + ". I will answer from the current files and board, then continue."));
+        events.add(new TutorEvent(
+                "q-board",
+                "board_write",
+                true,
+                null,
+                "text",
+                "Q: " + board,
+                null,
+                null,
+                null,
+                null,
+                null));
+        events.addAll(remaining(topic, snapshot == null ? "" : snapshot.lastEventId()));
+        return List.copyOf(events);
+    }
+
+    private static TutorEvent say(String id, String text) {
+        return new TutorEvent(id, "say", null, text, null, null, null, null, null, null, null);
+    }
 
     public static List<TutorEvent> projectLesson(String topic) {
         String asked = topic == null || topic.isBlank() ? "a small full-stack app" : topic.strip();
@@ -252,6 +301,9 @@ public final class MockLesson {
                         null,
                         null,
                         null,
-                        null));
+                        null),
+                say(
+                        "wrap",
+                        "That is the check-in. The HTTP call fails first; TypeScript still compiles. Next time we can go deeper on the contract."));
     }
 }

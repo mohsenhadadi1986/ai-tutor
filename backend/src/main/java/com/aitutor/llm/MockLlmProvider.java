@@ -1,5 +1,6 @@
 package com.aitutor.llm;
 
+import com.aitutor.lesson.LessonSnapshot;
 import com.aitutor.lesson.StreamCancel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -25,7 +26,16 @@ public final class MockLlmProvider implements LlmProvider {
 
     @Override
     public void stream(String topic, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
-        String json = mapper.writeValueAsString(MockLesson.projectLesson(topic));
+        emit(mapper.writeValueAsString(MockLesson.projectLesson(topic)), cancel, chunks);
+    }
+
+    @Override
+    public void followUp(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        emit(mapper.writeValueAsString(MockLesson.answerQuestion(topic, snapshot)), cancel, chunks);
+    }
+
+    private void emit(String json, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
         for (int i = 0; i < json.length(); i += chunkSize) {
             if (cancel.get()) {
                 return;

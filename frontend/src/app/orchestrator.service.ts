@@ -10,6 +10,8 @@ import { TutorEvent } from './tutor-event';
 export class OrchestratorService {
   readonly playing = signal(false);
   readonly transcript = signal('');
+  readonly waitingForUser = signal(false);
+  readonly lastEventId = signal('');
 
   private token = 0;
   private incoming: TutorEvent[] = [];
@@ -18,6 +20,7 @@ export class OrchestratorService {
   private currentTasks: Promise<unknown>[] = [];
   private speechMs: number | null = null;
   private activeGroup = false;
+  private userReply: (() => void) | null = null;
 
   constructor(
     private readonly audio: AudioService,
@@ -61,6 +64,24 @@ export class OrchestratorService {
     this.playing.set(false);
   }
 
+  /** Stop current events, keep files/board, and wait for a follow-up stream. */
+  holdForFollowUp(): void {
+    this.resetPlayback(true);
+    this.awaitingMore = true;
+    this.playing.set(true);
+    void this.drain(this.token);
+  }
+
+  provideAnswer(text: string): void {
+    if (!text.trim() || !this.waitingForUser()) {
+      return;
+    }
+    this.waitingForUser.set(false);
+    const reply = this.userReply;
+    this.userReply = null;
+    reply?.();
+  }
+
   private resetPlayback(stopped: boolean): void {
     this.token++;
     this.incoming = [];
@@ -68,13 +89,18 @@ export class OrchestratorService {
     this.currentTasks = [];
     this.speechMs = null;
     this.activeGroup = false;
+    this.waitingForUser.set(false);
+    const reply = this.userReply;
+    this.userReply = null;
     this.wake();
+    reply?.();
     this.audio.stop();
     this.editor.stop();
     this.runner.cancel();
     if (stopped) {
       this.board.stop();
     } else {
+      this.lastEventId.set('');
       this.editor.reset();
       this.runner.reset();
       this.session.reset();
@@ -169,7 +195,20 @@ export class OrchestratorService {
   }
 
   private startEvent(event: TutorEvent): void {
-    if (event.type === 'say' || event.type === 'ask_user') {
+    this.lastEventId.set(event.id);
+    if (event.type === 'ask_user') {
+      const text = event.text ?? '';
+      this.session.recordSay(text);
+      const handle = this.audio.speak(text);
+      this.speechMs = handle.estimatedDurationMs;
+      this.transcript.set(text);
+      this.waitingForUser.set(true);
+      this.currentTasks.push(
+        handle.finished.then(() => this.waitForAnswer()),
+      );
+      return;
+    }
+    if (event.type === 'say') {
       const text = event.text ?? '';
       this.session.recordSay(text);
       const handle = this.audio.speak(text);
@@ -197,6 +236,19 @@ export class OrchestratorService {
     if (event.type === 'run') {
       this.currentTasks.push(this.runner.run({ file: event.file }));
     }
+  }
+
+  private waitForAnswer(): Promise<void> {
+    if (!this.waitingForUser()) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const previous = this.userReply;
+      this.userReply = () => {
+        previous?.();
+        resolve();
+      };
+    });
   }
 
   private durationFor(event: TutorEvent, speechMs: number | null): number {
