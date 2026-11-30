@@ -7,7 +7,7 @@ When the user says "teach me X", the tutor explains with voice, writes on a whit
 - Frontend: Angular in `/frontend`.
 - Backend: Spring Boot 3.5 (Java 21) in `/backend`, with Web, WebSocket, and Validation.
 - Database: DB2 only for async durable persistence. Never on the real-time path (audio, events, streaming).
-- LLM: Claude API from the backend only. Read keys from the environment. Never commit secrets.
+- LLM: Cursor API from the backend only. Read keys from the environment. Never commit secrets.
 
 ## Commands
 Frontend (npm 11.21.1; npm 10 cannot install this tree):
