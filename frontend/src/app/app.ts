@@ -1,4 +1,5 @@
 import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { AudioService } from './audio.service';
 import { BoardPane } from './board-pane';
 import { EditorPane } from './editor-pane';
 import { TerminalPane } from './terminal-pane';
@@ -11,6 +12,7 @@ import { SavedLessonDetail } from './saved-lessons';
 import { SavedLessonsList } from './saved-lessons-list';
 import { toLessonFiles } from './saved-lessons.service';
 import { SpeechService } from './speech.service';
+import { TutorEvent } from './tutor-event';
 
 @Component({
   selector: 'app-root',
@@ -24,9 +26,18 @@ export class App {
   private readonly editor = inject(EditorService);
   private readonly session = inject(LessonSessionService);
   private readonly speech = inject(SpeechService);
+  private readonly audio = inject(AudioService);
   protected readonly playing = this.orchestrator.playing;
   protected readonly spoken = this.session.spoken;
   protected readonly waitingForUser = this.orchestrator.waitingForUser;
+  protected readonly words = this.audio.words;
+  protected readonly currentWord = this.audio.currentWord;
+  protected readonly muted = this.audio.muted;
+  protected readonly rate = this.audio.rate;
+  protected readonly rateLabel = computed(() => String(this.rate()));
+  protected readonly ttsProvider = this.audio.provider;
+  protected readonly savedEvents = signal<TutorEvent[]>([]);
+  protected readonly speakOnReplay = signal(true);
   protected readonly editorShare = signal(70);
   private readonly talkLog = viewChild<ElementRef<HTMLElement>>('talkLog');
   protected readonly sessionOpen = this.lessons.sessionOpen;
@@ -83,21 +94,48 @@ export class App {
 
   protected teach(event: Event): void {
     event.preventDefault();
+    this.savedEvents.set([]);
     this.lessons.start(this.topic());
   }
 
   protected openSaved(detail: SavedLessonDetail): void {
     this.speech.abort();
+    this.audio.stop();
     this.lessons.interrupt();
     this.topic.set(detail.topic);
     this.lessons.title.set(detail.topic);
     this.lessons.error.set('');
     this.lessons.rememberLesson(detail.id);
+    this.savedEvents.set(detail.events);
     this.orchestrator.restoreSaved(detail.events, toLessonFiles(detail.files));
+  }
+
+  protected canReplay(): boolean {
+    return this.savedEvents().length > 0 && !this.sessionOpen() && !this.playing();
+  }
+
+  protected replay(): void {
+    if (!this.canReplay()) {
+      return;
+    }
+    void this.orchestrator.replay(this.savedEvents(), { speak: this.speakOnReplay() });
+  }
+
+  protected toggleMute(): void {
+    this.audio.setMuted(!this.muted());
+  }
+
+  protected changeRate(event: Event): void {
+    this.audio.setRate(Number((event.target as HTMLSelectElement).value));
+  }
+
+  protected liveLine(index: number): boolean {
+    return index === this.spoken().length - 1 && this.currentWord() >= 0 && this.words().length > 0;
   }
 
   protected interrupt(): void {
     this.speech.abort();
+    this.audio.stop();
     this.lessons.interrupt();
   }
 
@@ -145,6 +183,7 @@ export class App {
       this.speech.abort();
       return;
     }
+    this.audio.stop();
     void this.speech
       .listen(() => {
         if (!this.waitingForUser()) {

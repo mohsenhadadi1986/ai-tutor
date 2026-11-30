@@ -17,6 +17,14 @@ class TeacherPromptTest {
     }
 
     @Test
+    void asksForSpokenPaceAndCheckQuestions() {
+        String system = TeacherPrompt.SYSTEM.toLowerCase();
+        assertTrue(system.contains("short spoken"));
+        assertTrue(system.contains("slow down"));
+        assertTrue(system.contains("adapt"));
+    }
+
+    @Test
     void asksForRunAfterPrintableSnippets() {
         String system = TeacherPrompt.SYSTEM.toLowerCase();
         assertTrue(system.contains("run event"));

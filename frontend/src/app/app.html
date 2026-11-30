@@ -29,6 +29,36 @@
         </button>
       </div>
     </form>
+    <div class="voice">
+      <button
+        type="button"
+        class="mute"
+        (click)="toggleMute()"
+        [class.on]="muted()"
+        [attr.aria-pressed]="muted()"
+        [title]="ttsProvider() === 'server' ? 'Mute quality TTS' : 'Mute browser voice'"
+      >
+        {{ muted() ? 'Unmute' : 'Mute' }}
+      </button>
+      <label class="speed">
+        <span class="sr">Speech speed</span>
+        <select [value]="rateLabel()" (change)="changeRate($event)" aria-label="Speech speed">
+          <option value="0.75">0.75×</option>
+          <option value="1">1×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+        </select>
+      </label>
+      <button type="button" class="replay" (click)="replay()" [disabled]="!canReplay()">Replay</button>
+      <label class="speak-replay">
+        <input
+          type="checkbox"
+          [checked]="speakOnReplay()"
+          (change)="speakOnReplay.set($any($event.target).checked)"
+        />
+        Speak
+      </label>
+    </div>
   </header>
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
@@ -71,7 +101,15 @@
             <p class="placeholder">Ask for a topic. The tutor plans, draws on the board, then types the code.</p>
           } @else {
             @for (line of spoken(); track $index) {
-              <p>{{ line }}</p>
+              @if (liveLine($index)) {
+                <p class="say" aria-live="polite">
+                  @for (word of words(); track $index) {
+                    <span [class.current]="$index === currentWord()">{{ $index === 0 ? '' : ' ' }}{{ word.text }}</span>
+                  }
+                </p>
+              } @else {
+                <p>{{ line }}</p>
+              }
             }
           }
         </div>

@@ -23,6 +23,8 @@ export class OrchestratorService {
   private speechMs: number | null = null;
   private activeGroup = false;
   private userReply: (() => void) | null = null;
+  private replayMode = false;
+  private silentReplay = false;
 
   constructor(
     private readonly audio: AudioService,
@@ -35,6 +37,16 @@ export class OrchestratorService {
   play(events: readonly TutorEvent[]): Promise<void> {
     this.resetPlayback(false);
     this.incoming = [...events];
+    this.awaitingMore = false;
+    this.playing.set(true);
+    return this.drain(this.token);
+  }
+
+  replay(events: readonly TutorEvent[], options?: { speak?: boolean }): Promise<void> {
+    this.resetPlayback(false);
+    this.replayMode = true;
+    this.silentReplay = options?.speak === false;
+    this.incoming = events.filter((event) => event.type !== 'run');
     this.awaitingMore = false;
     this.playing.set(true);
     return this.drain(this.token);
@@ -133,6 +145,8 @@ export class OrchestratorService {
     this.currentTasks = [];
     this.speechMs = null;
     this.activeGroup = false;
+    this.replayMode = false;
+    this.silentReplay = false;
     this.waitingForUser.set(false);
     this.pausedForStudent.set(false);
     const reply = this.userReply;
@@ -247,9 +261,13 @@ export class OrchestratorService {
     if (event.type === 'ask_user') {
       const text = event.text ?? '';
       this.session.recordSay(text);
-      const handle = this.audio.speak(text);
-      this.speechMs = handle.estimatedDurationMs;
       this.transcript.set(text);
+      const handle = this.speakLine(text);
+      this.speechMs = handle.estimatedDurationMs;
+      if (this.replayMode) {
+        this.currentTasks.push(handle.finished);
+        return;
+      }
       this.waitingForUser.set(true);
       this.pausedForStudent.set(true);
       this.editor.setEditable(true);
@@ -261,9 +279,9 @@ export class OrchestratorService {
     if (event.type === 'say') {
       const text = event.text ?? '';
       this.session.recordSay(text);
-      const handle = this.audio.speak(text);
-      this.speechMs = handle.estimatedDurationMs;
       this.transcript.set(text);
+      const handle = this.speakLine(text);
+      this.speechMs = handle.estimatedDurationMs;
       this.currentTasks.push(handle.finished);
       return;
     }
@@ -286,8 +304,18 @@ export class OrchestratorService {
       return;
     }
     if (event.type === 'run') {
+      if (this.replayMode) {
+        return;
+      }
       this.currentTasks.push(this.runner.run({ file: event.file }));
     }
+  }
+
+  private speakLine(text: string): { estimatedDurationMs: number; finished: Promise<void> } {
+    if (this.silentReplay) {
+      return { estimatedDurationMs: 400, finished: Promise.resolve() };
+    }
+    return this.audio.speak(text);
   }
 
   private waitForAnswer(): Promise<void> {
