@@ -23,5 +23,8 @@ Backend:
     ./mvnw test
     ./mvnw -DskipTests package
 
+## Run
+`docker compose up --build`, then open http://localhost:4200 and press Play.
+
 ## Workflow
 Read this file and the files for the current PLAN.md step. Do one step at a time. The event contract in PLAN.md stays fixed unless the owner approves a change.
