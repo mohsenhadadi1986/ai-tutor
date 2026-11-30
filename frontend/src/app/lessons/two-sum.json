@@ -17,12 +17,22 @@
     "parallelWithPrev": true,
     "language": "python",
     "speed": "auto",
-    "code": "def two_sum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        need = target - num\n        if need in seen:\n            return [seen[need], i]\n        seen[num] = i\n    return []\n"
+    "file": "main.py",
+    "code": "def two_sum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        need = target - num\n        if need in seen:\n            return [seen[need], i]\n        seen[num] = i\n    return []\n\nprint(two_sum([2, 7, 11, 15], 9))\n"
   },
   {
     "id": "mark",
     "type": "highlight",
     "lines": [2, 6]
+  },
+  {
+    "id": "run",
+    "type": "run"
+  },
+  {
+    "id": "output",
+    "type": "say",
+    "text": "The run printed [0, 1]. Those are the indices of 2 and 7, which add up to 9."
   },
   {
     "id": "board-box",

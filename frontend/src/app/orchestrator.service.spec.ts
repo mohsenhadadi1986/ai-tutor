@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AudioService, SpeechHandle } from './audio.service';
 import { BoardService } from './board.service';
+import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
@@ -38,6 +39,12 @@ describe('OrchestratorService', () => {
     write: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
     clear: ReturnType<typeof vi.fn>;
+  };
+  let runs: Gate[];
+  let runner: {
+    run: ReturnType<typeof vi.fn>;
+    cancel: ReturnType<typeof vi.fn>;
+    reset: ReturnType<typeof vi.fn>;
   };
   let service: OrchestratorService;
 
@@ -78,6 +85,16 @@ describe('OrchestratorService', () => {
       stop: vi.fn(),
       clear: vi.fn(),
     };
+    runs = [];
+    runner = {
+      run: vi.fn(() => {
+        const pending = gate();
+        runs.push(pending);
+        return pending.promise;
+      }),
+      cancel: vi.fn(() => runs.shift()?.resolve()),
+      reset: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -86,6 +103,7 @@ describe('OrchestratorService', () => {
         { provide: AudioService, useValue: audio },
         { provide: EditorService, useValue: editor },
         { provide: BoardService, useValue: board },
+        { provide: CodeRunnerService, useValue: runner },
       ],
     });
     service = TestBed.inject(OrchestratorService);
@@ -166,6 +184,7 @@ describe('OrchestratorService', () => {
 
     expect(audio.stop).toHaveBeenCalled();
     expect(editor.stop).toHaveBeenCalled();
+    expect(runner.cancel).toHaveBeenCalled();
     expect(board.stop).toHaveBeenCalled();
     expect(said).toEqual(['one']);
     expect(service.playing()).toBe(false);
@@ -226,6 +245,40 @@ describe('OrchestratorService', () => {
     speech[1].resolve();
     typing[0].resolve();
     service.endLive();
+    await done;
+  });
+
+  it('waits for run output before the next spoken explanation', async () => {
+    const done = service.play([
+      {
+        id: 'e',
+        type: 'editor_type',
+        language: 'python',
+        file: 'main.py',
+        code: 'print(1)',
+        speed: 'auto',
+      },
+      { id: 'r', type: 'run' },
+      say('out', 'It printed 1'),
+    ]);
+
+    expect(runner.run).not.toHaveBeenCalled();
+    typing[0].resolve();
+    await flush();
+    expect(runner.run).toHaveBeenCalledWith({ file: undefined });
+    expect(said).toEqual([]);
+
+    runs[0].resolve();
+    await flush();
+    expect(said).toEqual(['It printed 1']);
+    speech[0].resolve();
+    await done;
+  });
+
+  it('runs a named file when the event includes file', async () => {
+    const done = service.play([{ id: 'r', type: 'run', file: 'examples/two_sum.py' }]);
+    expect(runner.run).toHaveBeenCalledWith({ file: 'examples/two_sum.py' });
+    runs[0].resolve();
     await done;
   });
 });

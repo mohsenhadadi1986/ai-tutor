@@ -10,9 +10,13 @@ docker compose up --build
 
 Open http://localhost:4200, keep or edit **What do you want to learn?**, and press **Teach**. Interrupt cancels speech and the backend stream for that session.
 
-The editor keeps every typed file for the session. Switch files from the list beside the editor. **Download lesson (.zip)** (during or after the lesson) saves those files plus a PDF of the explanation, outline, board text, and code.
+The editor keeps every typed file for the session. Switch files from the list beside the editor. After a self-contained snippet, the tutor emits a **run** event: Python runs in-browser via Pyodide (lazy-loaded in a Web Worker), and plain JavaScript/TypeScript runs in a sandboxed worker. Java, Spring Boot, and Angular project files print `not runnable in the browser yet` in the terminal and the lesson continues. There is no server-side execution.
 
-With no API key, the backend streams a deterministic Java + Angular sample lesson.
+**Run** (on the editor) executes the current file. stdout/stderr show in the xterm.js terminal under the editor. Interrupt cancels an in-flight run. **Download lesson (.zip)** (during or after the lesson) saves those files plus a PDF of the explanation, outline, board text, code, and run output.
+
+The first Python run downloads the Pyodide runtime from jsDelivr (needs network). Later runs reuse it until you start a new lesson.
+
+With no API key, the backend streams a deterministic Java + Angular sample lesson, then a Python Two Sum snippet that it runs in the browser.
 
 ## LLM configuration
 
@@ -68,4 +72,4 @@ Open http://localhost:4200.
 
 ## Tests
 
-Commands are in `AGENTS.md`.
+Commands are in `AGENTS.md`. GitHub Actions (`.github/workflows/ci.yml`) runs backend tests, frontend tests and production build, and a `docker compose build` on every push and pull request.

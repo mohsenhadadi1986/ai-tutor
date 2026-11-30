@@ -41,7 +41,7 @@ public final class TutorEventValidator {
                 case "board_write" -> board(id, parallel, node);
                 case "editor_type" -> editor(id, parallel, node);
                 case "highlight" -> highlight(id, parallel, node);
-                case "run" -> List.of(new TutorEvent(id, type, parallel, null, null, null, null, null, null, null, null));
+                case "run" -> List.of(new TutorEvent(id, type, parallel, null, null, null, null, null, null, null, text(node, "file")));
                 default -> List.of();
             };
         } catch (RuntimeException ignored) {

@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { BoardMode } from './board.service';
+import { RunRecord } from './code-run';
 
 export interface BoardNote {
   mode: BoardMode;
@@ -10,10 +11,12 @@ export interface BoardNote {
 export class LessonSessionService {
   readonly spoken = signal<string[]>([]);
   readonly boardNotes = signal<BoardNote[]>([]);
+  readonly runs = signal<RunRecord[]>([]);
 
   reset(): void {
     this.spoken.set([]);
     this.boardNotes.set([]);
+    this.runs.set([]);
   }
 
   recordSay(text: string): void {
@@ -32,7 +35,11 @@ export class LessonSessionService {
     this.boardNotes.update((items) => [...items, { mode, content: trimmed }]);
   }
 
+  recordRun(record: RunRecord): void {
+    this.runs.update((items) => [...items, record]);
+  }
+
   hasContent(): boolean {
-    return this.spoken().length > 0 || this.boardNotes().length > 0;
+    return this.spoken().length > 0 || this.boardNotes().length > 0 || this.runs().length > 0;
   }
 }

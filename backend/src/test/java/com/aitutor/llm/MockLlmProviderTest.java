@@ -26,6 +26,8 @@ class MockLlmProviderTest {
         assertTrue(events.size() >= MockLesson.projectLesson("Spring and Angular").size());
         assertTrue(events.stream().anyMatch(event -> "java".equals(event.language())));
         assertTrue(events.stream().anyMatch(event -> "typescript".equals(event.language())));
+        assertTrue(events.stream().anyMatch(event -> "python".equals(event.language())));
+        assertTrue(events.stream().anyMatch(event -> "run".equals(event.type())));
         assertTrue(events.getFirst().text().contains("Spring and Angular"));
     }
 }

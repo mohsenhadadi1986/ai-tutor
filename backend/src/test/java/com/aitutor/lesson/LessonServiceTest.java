@@ -37,9 +37,12 @@ class LessonServiceTest {
         assertEquals("session", types.getFirst());
         assertEquals("done", types.getLast());
         assertTrue(socket.eventCount() >= 8);
-        assertTrue(socket.eventTypes().containsAll(List.of("say", "board_write", "editor_type", "highlight", "ask_user")));
+        assertTrue(
+                socket.eventTypes()
+                        .containsAll(List.of("say", "board_write", "editor_type", "highlight", "run", "ask_user")));
         assertTrue(socket.files().contains("backend/src/main/java/com/example/demo/GreetingController.java"));
         assertTrue(socket.files().contains("frontend/src/app/greeting.service.ts"));
+        assertTrue(socket.files().contains("examples/two_sum.py"));
     }
 
     @Test

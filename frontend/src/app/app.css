@@ -141,6 +141,14 @@ button:disabled {
   gap: 12px;
 }
 
+.work {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(7.5rem, 28%);
+  gap: 8px;
+}
+
 @media (max-width: 860px) {
   .topic {
     flex-direction: column;
@@ -156,6 +164,10 @@ button:disabled {
 
   .stage {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(180px, 32vh) minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 28vh) minmax(0, 1fr);
+  }
+
+  .work {
+    grid-template-rows: minmax(0, 1fr) minmax(6.5rem, 34%);
   }
 }

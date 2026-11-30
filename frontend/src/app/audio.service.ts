@@ -38,11 +38,13 @@ export class AudioService {
       markFinished = resolve;
     });
     let settled = false;
+    let watchdog = 0;
     const finish = () => {
       if (settled) {
         return;
       }
       settled = true;
+      globalThis.clearTimeout(watchdog);
       markStarted();
       markFinished();
       if (this.release === finish) {
@@ -50,6 +52,7 @@ export class AudioService {
       }
     };
     this.release = finish;
+    watchdog = globalThis.setTimeout(finish, estimatedDurationMs + 1500);
 
     const utterance = new Utterance(text);
     utterance.onstart = () => markStarted();

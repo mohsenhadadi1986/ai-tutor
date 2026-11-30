@@ -1,6 +1,8 @@
-import { afterNextRender, Component, ElementRef, inject, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { CodeRunnerService } from './code-runner.service';
 import { dirNameOf, fileNameOf } from './lesson-files';
 import { EditorService } from './editor.service';
+import { OrchestratorService } from './orchestrator.service';
 
 @Component({
   selector: 'app-editor',
@@ -27,7 +29,17 @@ import { EditorService } from './editor.service';
         </nav>
       }
       <div class="editor">
-        <p class="label">{{ file() || 'Editor' }}</p>
+        <div class="bar">
+          <p class="label">{{ file() || 'Editor' }}</p>
+          <button
+            type="button"
+            class="run"
+            (click)="run()"
+            [disabled]="!canRun()"
+          >
+            Run
+          </button>
+        </div>
         <div #host class="host"></div>
       </div>
     </section>
@@ -99,6 +111,12 @@ import { EditorService } from './editor.service';
       white-space: nowrap;
       max-width: 100%;
     }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
     .label {
       margin: 0;
       color: #9aa6b8;
@@ -107,6 +125,24 @@ import { EditorService } from './editor.service';
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    .run {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 650;
+      color: #1c1408;
+      background: #f5c16c;
+      cursor: pointer;
+    }
+    .run:disabled {
+      cursor: default;
+      opacity: 0.45;
     }
     .host {
       min-height: 0;
@@ -131,15 +167,27 @@ import { EditorService } from './editor.service';
 })
 export class EditorPane {
   private readonly editor = inject(EditorService);
+  private readonly runner = inject(CodeRunnerService);
+  private readonly orchestrator = inject(OrchestratorService);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   protected readonly file = this.editor.file;
   protected readonly files = this.editor.files;
   protected readonly activePath = this.editor.activePath;
+  protected readonly canRun = computed(
+    () => this.files().length > 0 && !this.runner.running() && !this.orchestrator.playing(),
+  );
 
   constructor() {
     afterNextRender(() => {
       void this.editor.attach(this.host().nativeElement);
     });
+  }
+
+  protected run(): void {
+    if (!this.canRun()) {
+      return;
+    }
+    void this.runner.run();
   }
 
   protected select(path: string): void {

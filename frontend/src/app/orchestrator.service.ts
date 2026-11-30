@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { AudioService } from './audio.service';
 import { BoardMode, BoardService } from './board.service';
+import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
 import { LessonSessionService } from './lesson-session.service';
 import { TutorEvent } from './tutor-event';
@@ -14,7 +15,7 @@ export class OrchestratorService {
   private incoming: TutorEvent[] = [];
   private awaitingMore = false;
   private waiters: Array<() => void> = [];
-  private currentTasks: Promise<void>[] = [];
+  private currentTasks: Promise<unknown>[] = [];
   private speechMs: number | null = null;
   private activeGroup = false;
 
@@ -23,6 +24,7 @@ export class OrchestratorService {
     private readonly editor: EditorService,
     private readonly board: BoardService,
     private readonly session: LessonSessionService,
+    private readonly runner: CodeRunnerService,
   ) {}
 
   play(events: readonly TutorEvent[]): Promise<void> {
@@ -69,10 +71,12 @@ export class OrchestratorService {
     this.wake();
     this.audio.stop();
     this.editor.stop();
+    this.runner.cancel();
     if (stopped) {
       this.board.stop();
     } else {
       this.editor.reset();
+      this.runner.reset();
       this.session.reset();
       this.board.clear();
       this.transcript.set('');
@@ -188,6 +192,10 @@ export class OrchestratorService {
       const mode: BoardMode = event.mode ?? 'text';
       this.session.recordBoard(mode, event.content ?? '');
       this.currentTasks.push(this.board.write(mode, event.content ?? '', this.speechMs ?? 1400));
+      return;
+    }
+    if (event.type === 'run') {
+      this.currentTasks.push(this.runner.run({ file: event.file }));
     }
   }
 

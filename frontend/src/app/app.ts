@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { BoardPane } from './board-pane';
 import { EditorPane } from './editor-pane';
+import { TerminalPane } from './terminal-pane';
 import { EditorService } from './editor.service';
 import { buildLessonZip, lessonFileName, loadLessonFont, saveBlob } from './lesson-export';
 import { LessonClientService } from './lesson-client.service';
@@ -9,7 +10,7 @@ import { OrchestratorService } from './orchestrator.service';
 
 @Component({
   selector: 'app-root',
-  imports: [BoardPane, EditorPane],
+  imports: [BoardPane, EditorPane, TerminalPane],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -52,6 +53,7 @@ export class App {
           spoken: this.session.spoken(),
           board: this.session.boardNotes(),
           files: this.editor.files(),
+          runs: this.session.runs(),
         },
         { fontBytes },
       );

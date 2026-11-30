@@ -30,6 +30,19 @@ public final class MockLesson {
 
                 record Greeting(String message) {}
                 """;
+        String python =
+                """
+                def two_sum(nums, target):
+                    seen = {}
+                    for i, num in enumerate(nums):
+                        need = target - num
+                        if need in seen:
+                            return [seen[need], i]
+                        seen[num] = i
+                    return []
+
+                print(two_sum([2, 7, 11, 15], 9))
+                """;
         String service =
                 """
                 import { HttpClient } from '@angular/common/http';
@@ -190,6 +203,43 @@ public final class MockLesson {
                         null,
                         null,
                         List.of(8, 11),
+                        null),
+                new TutorEvent(
+                        "py-intro",
+                        "say",
+                        null,
+                        "Spring and Angular cannot run in this browser. Here is Two Sum in Python, a self-contained snippet. I will run it so you can see the indices.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "py-code",
+                        "editor_type",
+                        true,
+                        null,
+                        null,
+                        null,
+                        "python",
+                        python,
+                        "auto",
+                        null,
+                        "examples/two_sum.py"),
+                new TutorEvent("py-run", "run", null, null, null, null, null, null, null, null, null),
+                new TutorEvent(
+                        "py-out",
+                        "say",
+                        null,
+                        "The run printed [0, 1]. Index 0 is 2 and index 1 is 7, and they add up to 9.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
                         null),
                 new TutorEvent(
                         "check",
