@@ -34,6 +34,8 @@ describe('OrchestratorService', () => {
     highlight: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
     reset: ReturnType<typeof vi.fn>;
+    setEditable: ReturnType<typeof vi.fn>;
+    files: ReturnType<typeof vi.fn>;
   };
   let board: {
     write: ReturnType<typeof vi.fn>;
@@ -79,6 +81,8 @@ describe('OrchestratorService', () => {
       highlight: vi.fn((lines: number[]) => highlighted.push(lines)),
       stop: vi.fn(() => typing.shift()?.resolve()),
       reset: vi.fn(),
+      setEditable: vi.fn(),
+      files: vi.fn(() => []),
     };
     board = {
       write: vi.fn(() => Promise.resolve()),
@@ -307,6 +311,28 @@ describe('OrchestratorService', () => {
     speech[2].resolve();
     await done;
     expect(service.playing()).toBe(false);
+  });
+
+  it('unlocks the editor on ask_user and pauseForStudent', async () => {
+    const done = service.play([{ id: 'q', type: 'ask_user', text: 'Now you try' }]);
+    await flush();
+    expect(editor.setEditable).toHaveBeenCalledWith(true);
+    expect(service.studentCanEdit()).toBe(true);
+    speech[0].resolve();
+    service.provideAnswer('ok');
+    await done;
+
+    editor.files.mockReturnValue([{ path: 'main.py' }]);
+    editor.setEditable.mockClear();
+    const live = service.beginLive();
+    service.enqueue(say('1', 'one'));
+    await flush();
+    service.pauseForStudent();
+    await live;
+    expect(editor.setEditable).toHaveBeenCalledWith(true);
+    expect(service.pausedForStudent()).toBe(true);
+    expect(service.playing()).toBe(false);
+    expect(service.studentCanEdit()).toBe(true);
   });
 
   it('holdForFollowUp keeps files and waits for new events', async () => {

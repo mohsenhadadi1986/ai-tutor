@@ -35,6 +35,12 @@ public final class MockLlmProvider implements LlmProvider {
         emit(mapper.writeValueAsString(MockLesson.answerQuestion(topic, snapshot)), cancel, chunks);
     }
 
+    @Override
+    public void review(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        emit(mapper.writeValueAsString(MockLesson.reviewCode(topic, snapshot)), cancel, chunks);
+    }
+
     private void emit(String json, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
         for (int i = 0; i < json.length(); i += chunkSize) {
             if (cancel.get()) {

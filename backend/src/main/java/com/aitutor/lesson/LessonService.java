@@ -1,6 +1,7 @@
 package com.aitutor.lesson;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -58,6 +59,16 @@ public class LessonService {
         workers.execute(() -> generate(socket, state, cancel, snapshot));
     }
 
+    public void review(WebSocketSession socket, LessonSnapshot snapshot) {
+        SessionState state = sessions.get(socket.getId());
+        if (state == null) {
+            send(socket, Map.of("type", "error", "message", "No lesson is running."));
+            return;
+        }
+        StreamCancel cancel = state.beginTurn();
+        workers.execute(() -> generate(socket, state, cancel, snapshot == null ? emptyReview() : snapshot));
+    }
+
     public void answer(WebSocketSession socket, String text) {
         SessionState state = sessions.get(socket.getId());
         if (state == null) {
@@ -85,7 +96,9 @@ public class LessonService {
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
         try {
             LlmProvider.ChunkConsumer chunks = chunk -> emit(socket, state, cancel, parser.push(chunk));
-            if (snapshot != null && snapshot.hasQuestion()) {
+            if (snapshot != null && snapshot.hasReview()) {
+                llm.review(state.topic(), snapshot, cancel, chunks);
+            } else if (snapshot != null && snapshot.hasQuestion()) {
                 llm.followUp(state.topic(), snapshot, cancel, chunks);
             } else {
                 llm.stream(state.topic(), cancel, chunks);
@@ -122,6 +135,10 @@ public class LessonService {
             state.add(ack);
             send(socket, Map.of("type", "event", "event", ack));
         }
+    }
+
+    private static LessonSnapshot emptyReview() {
+        return new LessonSnapshot("", "", List.of(), List.of(), List.of(), "check", null, "");
     }
 
     private static TutorEvent ackEvent(String askId, String answer) {

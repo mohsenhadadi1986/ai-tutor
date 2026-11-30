@@ -39,4 +39,26 @@ class TeacherPromptTest {
         assertTrue(user.contains("Here is a tiny controller"));
         assertTrue(user.toLowerCase().contains("continue"));
     }
+
+    @Test
+    void reviewPromptAsksForHintThenFix() {
+        String system = TeacherPrompt.SYSTEM.toLowerCase();
+        assertTrue(system.contains("hint"));
+        assertTrue(system.contains("now you try") || system.contains("code review"));
+        var snapshot = new com.aitutor.lesson.LessonSnapshot(
+                "",
+                "py-run",
+                List.of(new com.aitutor.lesson.LessonSnapshot.FileSnap(
+                        "a.py", "python", "print(1", "print(1)", "-print(1)\n+print(1")),
+                List.of(),
+                List.of(),
+                "run_error",
+                new com.aitutor.lesson.LessonSnapshot.LastRun("a.py", "python", "", "SyntaxError", "error"),
+                "a.py");
+        String user = TeacherPrompt.reviewMessage("Spring", snapshot);
+        assertTrue(user.contains("run_error"));
+        assertTrue(user.contains("SyntaxError"));
+        assertTrue(user.contains("Tutor version"));
+        assertTrue(user.toLowerCase().contains("hint first"));
+    }
 }

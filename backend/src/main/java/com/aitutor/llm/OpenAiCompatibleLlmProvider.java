@@ -54,6 +54,12 @@ public final class OpenAiCompatibleLlmProvider implements LlmProvider {
         post(TeacherPrompt.followUpMessage(topic, snapshot), cancel, chunks);
     }
 
+    @Override
+    public void review(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        post(TeacherPrompt.reviewMessage(topic, snapshot), cancel, chunks);
+    }
+
     private void post(String user, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
         if (cancel.get()) {
             return;

@@ -37,6 +37,10 @@ public class LessonWebSocketHandler extends TextWebSocketHandler {
             lessons.ask(session, LessonSnapshot.from(node));
             return;
         }
+        if ("review".equals(type) || "check".equals(type)) {
+            lessons.review(session, LessonSnapshot.from(node));
+            return;
+        }
         if ("answer".equals(type)) {
             lessons.answer(session, node.path("text").asText(""));
             return;

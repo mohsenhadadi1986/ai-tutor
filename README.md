@@ -12,13 +12,17 @@ Open http://localhost:4200, keep or edit **What do you want to learn?**, and pre
 
 Browser SpeechRecognition (Web Speech API) is used when the browser provides it. There is always a typed-question fallback. Cloud agents cannot test the microphone; use the typed field or unit-test mocks. Mic permission denied does not pause the lesson; interrupt happens when speech is detected or when you press Ask.
 
-The editor keeps every typed file for the session. Switch files from the list beside the editor. After a self-contained snippet, the tutor emits a **run** event: Python runs in-browser via Pyodide (lazy-loaded in a Web Worker), and plain JavaScript/TypeScript runs in a sandboxed worker. Java, Spring Boot, and Angular project files print `not runnable in the browser yet` in the terminal and the lesson continues. There is no server-side execution.
+The editor keeps every typed file for the session, with a tutor baseline per file so student edits stay separate. While the tutor is typing, the editor is locked (`Tutor is teaching`). **Your turn** pauses tutor typing and unlocks the editor. After `ask_user` (“now you try…”) or when the lesson is idle, the editor is already unlocked.
+
+**Check my code** sends `{ type: "review", files, diff vs tutor, lastRun }` over `/ws/lesson`. The backend asks the LLM to hint first, then type a fix (`editor_type` + `highlight`) and run again if the file is Python or JS. Running edited code that errors triggers the same review automatically. The mock provider does this deterministically (broken `two_sum` lookup or a failed run).
+
+Switch files from the list beside the editor. After a self-contained snippet, the tutor emits a **run** event: Python runs in-browser via Pyodide (lazy-loaded in a Web Worker), and plain JavaScript/TypeScript runs in a sandboxed worker. Java, Spring Boot, and Angular project files print `not runnable in the browser yet` in the terminal and the lesson continues. There is no server-side execution.
 
 **Run** (on the editor) executes the current file. stdout/stderr show in the xterm.js terminal under the editor. Interrupt cancels an in-flight run. **Download lesson (.zip)** (during or after the lesson) saves those files plus a PDF of the explanation, outline, board text, code, and run output.
 
 The first Python run downloads the Pyodide runtime from jsDelivr (needs network). Later runs reuse it until you start a new lesson.
 
-With no API key, the backend streams a deterministic Java + Angular sample lesson, then a Python Two Sum snippet that it runs in the browser. That mock also answers interrupt questions and waits on `ask_user` so the Ask / Answer flow can be tested without a key.
+With no API key, the backend streams a deterministic Java + Angular sample lesson, then a Python Two Sum snippet that it runs in the browser. That mock also answers interrupt questions, waits on `ask_user` (including a “now you try” code exercise), and reviews student edits so Check my code can be tested without a key.
 
 ## LLM configuration
 

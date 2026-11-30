@@ -55,6 +55,21 @@ class LessonWebSocketHandlerTest {
     }
 
     @Test
+    void reviewForwardsTheSnapshot() throws Exception {
+        LessonService lessons = mock(LessonService.class);
+        WebSocketSession session = mock(WebSocketSession.class);
+        LessonWebSocketHandler handler = new LessonWebSocketHandler(lessons, new ObjectMapper());
+
+        handler.handleTextMessage(
+                session,
+                new TextMessage(
+                        "{\"type\":\"review\",\"reason\":\"check\",\"files\":[{\"path\":\"a.py\",\"content\":\"x\"}]}"));
+
+        verify(lessons).review(org.mockito.ArgumentMatchers.eq(session), org.mockito.ArgumentMatchers.argThat(snapshot ->
+                snapshot.hasReview() && "check".equals(snapshot.reason()) && "a.py".equals(snapshot.files().getFirst().path())));
+    }
+
+    @Test
     void answerForwardsTheText() throws Exception {
         LessonService lessons = mock(LessonService.class);
         WebSocketSession session = mock(WebSocketSession.class);
