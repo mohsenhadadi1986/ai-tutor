@@ -1,0 +1,112 @@
+# PLAN.md: AI Tutor (voice + live code + whiteboard + interaction)
+
+## Goal
+An AI tutor that, when the user says "teach me X", behaves like an expert human teacher:
+- explains with voice
+- writes algorithms and diagrams on a whiteboard
+- types and runs code live in an editor
+- can be interrupted at any moment to ask questions
+
+## Stack
+- Frontend: Angular (in /frontend) + Monaco Editor
+- Backend: Java Spring Boot (in /backend), WebSocket/STOMP + WebFlux for streaming
+- Database: DB2 on mainframe, ONLY for durable storage, async, never in the real-time path
+- LLM: Claude API, called from the backend only (the API key never reaches the frontend or the repo)
+- TTS/STT: browser Web Speech API first, higher-quality service later
+
+## Rules for the agent
+1. Do ONE step at a time. Never start the next step.
+2. Read AGENTS.md and the relevant existing files first. Do not scan the whole repo.
+3. Write a short plan (max 5 lines) before coding.
+4. Keep diffs small and focused. Do not rewrite whole files.
+5. Write tests, run them, and fix failures yourself.
+6. DB2 must never be in the real-time path (audio, events, streaming).
+7. The event contract below must not change without my approval.
+8. Never commit secrets. Read keys from environment variables.
+9. At the end: open a PR with a short summary, how to run it, and how to test it.
+10. Keep output concise. No repeated code in explanations.
+
+## Event contract (fixed across all steps)
+type is one of: say, board_write, editor_type, highlight, run, ask_user
+
+Common fields: id (string), type, parallelWithPrev (optional boolean).
+
+Per-type fields:
+- say: text
+- board_write: mode ("text" | "arrow" | "box"), content
+- editor_type: language, code, speed ("auto" or chars per second)
+- highlight: lines (array of line numbers)
+- run: (no extra fields)
+- ask_user: text
+
+Define one shared TypeScript interface (frontend) and one matching Java record (backend).
+parallelWithPrev = true means the event runs at the same time as the previous one
+(for example speaking while writing on the board).
+
+## Step 1: Orchestrator with mock data (Angular only)
+- OrchestratorService with an event queue: sequential execution plus parallel execution (parallelWithPrev)
+- interrupt(): stops audio, clears the queue
+- EditorService (Monaco): typing animation, line highlight
+- AudioService: browser speechSynthesis, exposes start/end and estimated duration
+- A static JSON file of events (example: "two-sum" lesson) played by a Play button
+- Typing speed is derived from audio duration so typing finishes roughly when speech ends
+Acceptance: pressing Play runs speech and code typing together, and highlight works.
+Tests: unit tests for queue order, parallel execution, and interrupt.
+
+## Step 2: Whiteboard
+- BoardService: animated handwriting-style text, arrows, boxes (SVG or Canvas)
+- Handle the board_write event
+Acceptance: in the static lesson, something is written on the board while the voice speaks.
+
+## Step 3: Code execution
+- Handle the run event: execute Python or JS in a sandbox in the browser (Pyodide or WebContainers)
+- Show output in a terminal panel (xterm.js)
+Acceptance: the typed code runs and its output is visible.
+
+## Step 4: Backend and LLM streaming
+- Spring Boot: WebSocket endpoint, start-lesson endpoint
+- Call the Claude API with structured output (tool use or JSON schema) that produces events matching the contract
+- Parse the stream incrementally and send each completed event to the frontend as soon as it is ready
+- In-memory SessionState per session (ConcurrentHashMap)
+- API key from environment variable
+Acceptance: the user types a topic (for example "binary search") and a live lesson is generated and played.
+Tests: unit tests for the incremental parser with a mocked LLM stream.
+
+## Step 5: Microphone and interruption
+- STT (Web Speech API first), detect user speech start, trigger interrupt
+- Send to backend: user question + snapshot (editor code, board content, last event id)
+- Backend cancels the current stream, replans, and streams new events
+Acceptance: asking a question mid-lesson gets an answer, then the lesson continues.
+Note: cloud agents cannot test audio. Test with mocks; the human tests audio locally.
+
+## Step 6: User edits
+- The user can edit the code in the editor
+- Edits are included in the snapshot so the model sees them
+Acceptance: if I break the code, the tutor notices, explains the mistake, and fixes it.
+
+## Step 7: Persistence in DB2
+- Tables: LESSON_SESSION, SESSION_EVENT (event JSON), USER_PROGRESS
+- Spring Data JPA with the DB2 JCC driver
+- Writes are async (@Async or a queue) and never block the live stream
+- Use a local/test database in tests (no mainframe access needed)
+Acceptance: sessions are saved and can be replayed later, with no effect on live latency.
+
+## Step 8: Quality
+- Replace browser TTS with a higher-quality streaming TTS service
+- Word-level timestamps to sync highlights with spoken words
+- System prompt for the "expert teacher" persona: step-by-step explanation, asks questions at the right moments, adapts pace
+Acceptance: lessons feel natural and highlights follow the speech.
+
+## Step 9: Lesson on real code
+- Allow loading a few chosen files or one folder from a real project (not the whole repo)
+- Put the file contents into the model context
+- The tutor opens the real code in the editor, highlights it line by line, draws the architecture or data flow on the board, and explains it with voice
+- Any change the tutor proposes is shown as a diff and applied only after user approval
+Acceptance: I choose one real service from my project, the tutor explains it as a lesson,
+then types one small change live in the editor.
+
+## Definition of done for every step
+- Builds pass for frontend and backend
+- Tests added and passing
+- No secrets in the repo
+- PR opened with summary and run/test instructions
