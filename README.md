@@ -23,20 +23,22 @@ Keys stay on the backend. Never put them in the frontend or commit them.
 | `LLM_MODEL` | `gpt-4o-mini` | Model id for that endpoint. |
 | `LLM_PROVIDER` | `auto` | `auto` uses the mock when there is no key, otherwise the OpenAI-compatible client. Set `mock` to force the sample lesson. |
 
-Copy `.env.example` to `.env` before `docker compose up`, or export the variables.
+Copy `.env.example` to `.env` before `docker compose up`, or export the variables. On startup the backend logs `provider`, the **host** of `LLM_BASE_URL`, and `model`. It never logs the key.
+
+If `LLM_API_KEY` is set but `LLM_BASE_URL` is not, the default is OpenAI (`https://api.openai.com/v1`). An OpenRouter key against that host returns **401**. Always set the matching base URL, including `/v1`.
 
 Examples:
 
 ```bash
+# OpenRouter (base URL must include /v1)
+export LLM_API_KEY=sk-or-v1-...
+export LLM_BASE_URL=https://openrouter.ai/api/v1
+export LLM_MODEL=anthropic/claude-sonnet-4
+
 # OpenAI
 export LLM_API_KEY=sk-...
 export LLM_BASE_URL=https://api.openai.com/v1
 export LLM_MODEL=gpt-4o-mini
-
-# Any other OpenAI-compatible gateway (OpenRouter, Azure-compatible, local llama.cpp, etc.)
-export LLM_API_KEY=...
-export LLM_BASE_URL=https://openrouter.ai/api/v1
-export LLM_MODEL=anthropic/claude-sonnet-4
 ```
 
 ### Cursor-hosted API

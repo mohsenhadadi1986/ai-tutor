@@ -3,7 +3,6 @@ package com.aitutor.lesson;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 
 import com.aitutor.event.TutorEvent;
@@ -18,17 +17,17 @@ public final class TutorEventValidator {
 
     private int nextId = 1;
 
-    public Optional<TutorEvent> validate(JsonNode node) {
+    public List<TutorEvent> validate(JsonNode node) {
         if (node == null || !node.isObject()) {
-            return Optional.empty();
+            return List.of();
         }
         String type = text(node, "type");
         if (type == null) {
-            return Optional.empty();
+            return List.of();
         }
         type = type.toLowerCase(Locale.ROOT);
         if (!TYPES.contains(type)) {
-            return Optional.empty();
+            return List.of();
         }
         String id = text(node, "id");
         if (id == null) {
@@ -42,38 +41,50 @@ public final class TutorEventValidator {
                 case "board_write" -> board(id, parallel, node);
                 case "editor_type" -> editor(id, parallel, node);
                 case "highlight" -> highlight(id, parallel, node);
-                case "run" -> Optional.of(new TutorEvent(id, type, parallel, null, null, null, null, null, null, null, null));
-                default -> Optional.empty();
+                case "run" -> List.of(new TutorEvent(id, type, parallel, null, null, null, null, null, null, null, null));
+                default -> List.of();
             };
         } catch (RuntimeException ignored) {
-            return Optional.empty();
+            return List.of();
         }
     }
 
-    private Optional<TutorEvent> requireText(String id, String type, Boolean parallel, JsonNode node) {
+    private List<TutorEvent> requireText(String id, String type, Boolean parallel, JsonNode node) {
         String text = text(node, "text");
         if (text == null) {
-            return Optional.empty();
+            return List.of();
         }
-        return Optional.of(new TutorEvent(id, type, parallel, text, null, null, null, null, null, null, null));
+        return List.of(new TutorEvent(id, type, parallel, text, null, null, null, null, null, null, null));
     }
 
-    private Optional<TutorEvent> board(String id, Boolean parallel, JsonNode node) {
+    private List<TutorEvent> board(String id, Boolean parallel, JsonNode node) {
         String content = text(node, "content");
         if (content == null) {
-            return Optional.empty();
+            return List.of();
         }
         String mode = text(node, "mode");
         if (mode == null || !BOARD_MODES.contains(mode)) {
             mode = "text";
         }
-        return Optional.of(new TutorEvent(id, "board_write", parallel, null, mode, content, null, null, null, null, null));
+        List<String> items = BoardTexts.splitItems(content);
+        if (items.isEmpty()) {
+            return List.of();
+        }
+        List<TutorEvent> events = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            String itemId = items.size() == 1 ? id : id + "-" + (i + 1);
+            Boolean itemParallel = i == 0 ? parallel : null;
+            events.add(
+                    new TutorEvent(
+                            itemId, "board_write", itemParallel, null, mode, items.get(i), null, null, null, null, null));
+        }
+        return events;
     }
 
-    private Optional<TutorEvent> editor(String id, Boolean parallel, JsonNode node) {
+    private List<TutorEvent> editor(String id, Boolean parallel, JsonNode node) {
         String code = text(node, "code");
         if (code == null) {
-            return Optional.empty();
+            return List.of();
         }
         String language = text(node, "language");
         if (language == null) {
@@ -81,14 +92,14 @@ public final class TutorEventValidator {
         }
         Object speed = speed(node.get("speed"));
         String file = text(node, "file");
-        return Optional.of(
+        return List.of(
                 new TutorEvent(id, "editor_type", parallel, null, null, null, language, code, speed, null, file));
     }
 
-    private Optional<TutorEvent> highlight(String id, Boolean parallel, JsonNode node) {
+    private List<TutorEvent> highlight(String id, Boolean parallel, JsonNode node) {
         JsonNode linesNode = node.get("lines");
         if (linesNode == null || !linesNode.isArray()) {
-            return Optional.empty();
+            return List.of();
         }
         List<Integer> lines = new ArrayList<>();
         for (JsonNode line : linesNode) {
@@ -109,9 +120,9 @@ public final class TutorEventValidator {
             }
         }
         if (lines.isEmpty()) {
-            return Optional.empty();
+            return List.of();
         }
-        return Optional.of(new TutorEvent(id, "highlight", parallel, null, null, null, null, null, null, List.copyOf(lines), null));
+        return List.of(new TutorEvent(id, "highlight", parallel, null, null, null, null, null, null, List.copyOf(lines), null));
     }
 
     private static Object speed(JsonNode node) {

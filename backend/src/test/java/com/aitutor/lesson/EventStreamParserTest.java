@@ -61,6 +61,19 @@ class EventStreamParserTest {
     }
 
     @Test
+    void splitsAJammedBoardOutlineIntoSeparateWrites() {
+        List<TutorEvent> events =
+                parser.push(
+                        "{\"id\":\"outline\",\"type\":\"board_write\",\"mode\":\"text\","
+                                + "\"content\":\"=== LESSON OUTLINE === 1. What is a BST? (properties, inv) 2. Insert\"}");
+        assertTrue(events.size() >= 3);
+        assertEquals("LESSON OUTLINE", events.getFirst().content());
+        assertTrue(events.get(1).content().startsWith("1."));
+        assertTrue(events.get(2).content().startsWith("2."));
+        assertEquals("outline-1", events.getFirst().id());
+    }
+
+    @Test
     void leftoverPartialObjectIsDroppedOnFinish() {
         List<TutorEvent> events = new ArrayList<>();
         events.addAll(parser.push("{\"id\":\"ok\",\"type\":\"say\",\"text\":\"Go\"}{\"id\":\"cut\",\"type\":\"say\",\"te"));

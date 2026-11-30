@@ -2,7 +2,6 @@ package com.aitutor.lesson;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import com.aitutor.event.TutorEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -77,18 +76,18 @@ public final class EventStreamParser {
             }
             String json = buffer.substring(start, end + 1);
             cursor = end + 1;
-            parse(json).ifPresent(events::add);
+            events.addAll(parse(json));
         }
         buffer.delete(0, cursor);
         return events;
     }
 
-    private Optional<TutorEvent> parse(String json) {
+    private List<TutorEvent> parse(String json) {
         try {
             JsonNode node = mapper.readTree(json);
             return validator.validate(node);
         } catch (JsonProcessingException ignored) {
-            return Optional.empty();
+            return List.of();
         }
     }
 

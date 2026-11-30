@@ -51,4 +51,33 @@ describe('BoardService', () => {
     expect(board.marks()[0].revealed).toBe(partial);
     expect(partial.length).toBeLessThan('Hello'.length);
   });
+
+  it('stacks marks below the previous one instead of overlapping', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const first = board.write('text', 'Plan', 80);
+    await vi.advanceTimersByTimeAsync(80);
+    await first;
+    const second = board.write('box', 'Angular UI', 80);
+    await vi.advanceTimersByTimeAsync(80);
+    await second;
+    const [a, b] = board.marks();
+    expect(b.top).toBeGreaterThanOrEqual(a.top + a.height);
+  });
+
+  it('wraps a long outline onto multiple lines that stay on the board', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const pending = board.write(
+      'text',
+      '=== LESSON OUTLINE === 1. What is a BST? (properties, invariants) 2. Insert 3. Search',
+      80,
+    );
+    await vi.advanceTimersByTimeAsync(80);
+    await pending;
+    const mark = board.marks()[0];
+    expect(mark.lines.length).toBeGreaterThan(1);
+    expect(mark.lines.every((line) => line.length <= 34)).toBe(true);
+    expect(mark.height).toBeGreaterThan(40);
+  });
 });
