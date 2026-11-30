@@ -1,11 +1,12 @@
 import { Component, inject } from '@angular/core';
+import { BoardPane } from './board-pane';
 import { EditorPane } from './editor-pane';
 import { twoSumLesson } from './lessons/two-sum';
 import { OrchestratorService } from './orchestrator.service';
 
 @Component({
   selector: 'app-root',
-  imports: [EditorPane],
+  imports: [BoardPane, EditorPane],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
