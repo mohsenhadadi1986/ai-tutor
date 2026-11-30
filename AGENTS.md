@@ -24,7 +24,7 @@ Backend:
     ./mvnw -DskipTests package
 
 ## Run
-`docker compose up --build`, then open http://localhost:4200 and press Play.
+`docker compose up --build`, then open http://localhost:4200, enter a topic, and press Teach. With no `LLM_API_KEY`, the backend uses a mock lesson.
 
 ## Workflow
 Read this file and the files for the current PLAN.md step. Do one step at a time. The event contract in PLAN.md stays fixed unless the owner approves a change.

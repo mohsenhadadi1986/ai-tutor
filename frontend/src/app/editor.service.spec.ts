@@ -34,4 +34,10 @@ describe('EditorService', () => {
     editor.highlight([2, 6]);
     expect(editor.highlightedLines()).toEqual([2, 6]);
   });
+
+  it('tracks the current file path for multi-file lessons', () => {
+    const editor = new EditorService();
+    editor.setFile('GreetingController.java');
+    expect(editor.file()).toBe('GreetingController.java');
+  });
 });

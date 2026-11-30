@@ -25,6 +25,7 @@ svg {
   min-height: 220px;
   background: #f6f1e6;
   border-radius: 12px;
+  overflow: visible;
 }
 
 .hand {

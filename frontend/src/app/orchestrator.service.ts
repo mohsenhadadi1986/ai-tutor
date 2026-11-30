@@ -10,7 +10,12 @@ export class OrchestratorService {
   readonly transcript = signal('');
 
   private token = 0;
-  private queue: TutorEvent[][] = [];
+  private incoming: TutorEvent[] = [];
+  private awaitingMore = false;
+  private waiters: Array<() => void> = [];
+  private currentTasks: Promise<void>[] = [];
+  private speechMs: number | null = null;
+  private activeGroup = false;
 
   constructor(
     private readonly audio: AudioService,
@@ -19,33 +24,123 @@ export class OrchestratorService {
   ) {}
 
   play(events: readonly TutorEvent[]): Promise<void> {
-    this.audio.stop();
-    this.editor.stop();
-    this.board.clear();
-    const token = ++this.token;
-    this.queue = groupEvents(events);
-    this.transcript.set('');
+    this.resetPlayback(false);
+    this.incoming = [...events];
+    this.awaitingMore = false;
     this.playing.set(true);
-    return this.drain(token);
+    return this.drain(this.token);
+  }
+
+  beginLive(): Promise<void> {
+    this.resetPlayback(false);
+    this.incoming = [];
+    this.awaitingMore = true;
+    this.playing.set(true);
+    return this.drain(this.token);
+  }
+
+  enqueue(event: TutorEvent): void {
+    this.incoming.push(event);
+    if (this.activeGroup) {
+      this.startReadyParallels();
+    }
+    this.wake();
+  }
+
+  endLive(): void {
+    this.awaitingMore = false;
+    this.wake();
   }
 
   interrupt(): void {
+    this.resetPlayback(true);
+    this.playing.set(false);
+  }
+
+  private resetPlayback(stopped: boolean): void {
     this.token++;
-    this.queue = [];
+    this.incoming = [];
+    this.awaitingMore = false;
+    this.currentTasks = [];
+    this.speechMs = null;
+    this.activeGroup = false;
+    this.wake();
     this.audio.stop();
     this.editor.stop();
-    this.board.stop();
-    this.playing.set(false);
+    if (!stopped) {
+      this.editor.setFile('');
+    }
+    if (stopped) {
+      this.board.stop();
+    } else {
+      this.board.clear();
+      this.transcript.set('');
+    }
+  }
+
+  private wake(): void {
+    const waiters = this.waiters.splice(0);
+    for (const waiter of waiters) {
+      waiter();
+    }
+  }
+
+  private waitForMore(): Promise<void> {
+    return new Promise((resolve) => {
+      if (this.incoming.length > 0 || !this.awaitingMore) {
+        resolve();
+        return;
+      }
+      this.waiters.push(resolve);
+    });
+  }
+
+  private startReadyParallels(): void {
+    while (this.incoming[0]?.parallelWithPrev) {
+      this.startEvent(this.incoming.shift()!);
+    }
+  }
+
+  private takeGroup(): TutorEvent[] | null {
+    if (this.incoming.length === 0) {
+      return null;
+    }
+    const group: TutorEvent[] = [this.incoming.shift()!];
+    while (this.incoming[0]?.parallelWithPrev) {
+      group.push(this.incoming.shift()!);
+    }
+    return group;
   }
 
   private async drain(token: number): Promise<void> {
     try {
-      while (this.queue.length > 0 && token === this.token) {
-        const group = this.queue.shift();
+      while (token === this.token) {
+        const group = this.takeGroup();
         if (!group) {
+          if (this.currentTasks.length > 0) {
+            await this.awaitCurrent(token);
+            if (token !== this.token) {
+              return;
+            }
+            continue;
+          }
+          if (!this.awaitingMore) {
+            return;
+          }
+          await this.waitForMore();
+          continue;
+        }
+        this.activeGroup = true;
+        for (const event of group) {
+          this.startEvent(event);
+        }
+        this.startReadyParallels();
+        await this.awaitCurrent(token);
+        this.activeGroup = false;
+        this.speechMs = null;
+        if (token !== this.token) {
           return;
         }
-        await this.runGroup(group);
       }
     } finally {
       if (token === this.token) {
@@ -54,36 +149,42 @@ export class OrchestratorService {
     }
   }
 
-  private runGroup(group: TutorEvent[]): Promise<void> {
-    const tasks: Promise<void>[] = [];
-    let speechMs: number | null = null;
-    const ordered = [
-      ...group.filter((event) => event.type === 'say'),
-      ...group.filter((event) => event.type !== 'say'),
-    ];
-    for (const event of ordered) {
-      if (event.type === 'say') {
-        const handle = this.audio.speak(event.text ?? '');
-        speechMs = handle.estimatedDurationMs;
-        this.transcript.set(event.text ?? '');
-        tasks.push(handle.finished);
-        continue;
+  private async awaitCurrent(token: number): Promise<void> {
+    while (token === this.token && this.currentTasks.length > 0) {
+      const batch = this.currentTasks.slice();
+      await Promise.all(batch);
+      if (token !== this.token) {
+        return;
       }
-      if (event.type === 'editor_type') {
-        this.editor.setLanguage(event.language ?? 'plaintext');
-        tasks.push(this.editor.type(event.code ?? '', this.durationFor(event, speechMs)));
-        continue;
-      }
-      if (event.type === 'highlight') {
-        this.editor.highlight(event.lines ?? []);
-        continue;
-      }
-      if (event.type === 'board_write') {
-        const mode: BoardMode = event.mode ?? 'text';
-        tasks.push(this.board.write(mode, event.content ?? '', speechMs ?? 1400));
+      this.currentTasks = this.currentTasks.filter((task) => !batch.includes(task));
+      if (this.activeGroup) {
+        this.startReadyParallels();
       }
     }
-    return Promise.all(tasks).then(() => undefined);
+  }
+
+  private startEvent(event: TutorEvent): void {
+    if (event.type === 'say' || event.type === 'ask_user') {
+      const handle = this.audio.speak(event.text ?? '');
+      this.speechMs = handle.estimatedDurationMs;
+      this.transcript.set(event.text ?? '');
+      this.currentTasks.push(handle.finished);
+      return;
+    }
+    if (event.type === 'editor_type') {
+      this.editor.setFile(event.file);
+      this.editor.setLanguage(event.language ?? 'plaintext');
+      this.currentTasks.push(this.editor.type(event.code ?? '', this.durationFor(event, this.speechMs)));
+      return;
+    }
+    if (event.type === 'highlight') {
+      this.editor.highlight(event.lines ?? []);
+      return;
+    }
+    if (event.type === 'board_write') {
+      const mode: BoardMode = event.mode ?? 'text';
+      this.currentTasks.push(this.board.write(mode, event.content ?? '', this.speechMs ?? 1400));
+    }
   }
 
   private durationFor(event: TutorEvent, speechMs: number | null): number {
@@ -99,17 +200,4 @@ export class OrchestratorService {
     }
     return Math.max(400, (code.length / 28) * 1000);
   }
-}
-
-function groupEvents(events: readonly TutorEvent[]): TutorEvent[][] {
-  const groups: TutorEvent[][] = [];
-  for (const event of events) {
-    const current = groups.at(-1);
-    if (event.parallelWithPrev && current) {
-      current.push(event);
-    } else {
-      groups.push([event]);
-    }
-  }
-  return groups;
 }

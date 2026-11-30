@@ -1,12 +1,66 @@
 # AI Tutor
 
+When you ask the tutor to teach a topic, it plans a lesson, speaks, draws on a whiteboard, and types code. It is not limited to algorithm puzzles: a request like “I'm going to build a Java (Spring Boot) backend and an Angular frontend” gets a multi-part project lesson (outline, architecture, then files in Java and TypeScript).
+
 ## Run with Docker
 
 ```bash
 docker compose up --build
 ```
 
-Open http://localhost:4200 and press Play. The backend API is on http://localhost:8080.
+Open http://localhost:4200, keep or edit **What do you want to learn?**, and press **Teach**. Interrupt cancels speech and the backend stream for that session.
+
+With no API key, the backend streams a deterministic Java + Angular sample lesson.
+
+## LLM configuration
+
+Keys stay on the backend. Never put them in the frontend or commit them.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `LLM_API_KEY` | empty | If unset, the mock provider is used. |
+| `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible root (include `/v1`). The backend POSTs `{base}/chat/completions`. |
+| `LLM_MODEL` | `gpt-4o-mini` | Model id for that endpoint. |
+| `LLM_PROVIDER` | `auto` | `auto` uses the mock when there is no key, otherwise the OpenAI-compatible client. Set `mock` to force the sample lesson. |
+
+Copy `.env.example` to `.env` before `docker compose up`, or export the variables.
+
+Examples:
+
+```bash
+# OpenAI
+export LLM_API_KEY=sk-...
+export LLM_BASE_URL=https://api.openai.com/v1
+export LLM_MODEL=gpt-4o-mini
+
+# Any other OpenAI-compatible gateway (OpenRouter, Azure-compatible, local llama.cpp, etc.)
+export LLM_API_KEY=...
+export LLM_BASE_URL=https://openrouter.ai/api/v1
+export LLM_MODEL=anthropic/claude-sonnet-4
+```
+
+### Cursor-hosted API
+
+Cursor does **not** expose a chat-completions API that this tutor can call. The [Cursor APIs](https://cursor.com/docs/api) cover Cloud Agents, admin, analytics, and related product surfaces. They launch coding agents against a repo; they are not `POST /v1/chat/completions`. A Cursor API key (`crsr_...`) will not work as `LLM_API_KEY` here. Use OpenAI or another OpenAI-compatible endpoint, or leave the key empty for the mock.
+
+## Run locally without Docker
+
+Backend (Java 21):
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+Frontend (npm 11.21.1; the dev server proxies `/ws` to port 8080):
+
+```bash
+cd frontend
+corepack npm@11.21.1 ci
+corepack npm@11.21.1 start
+```
+
+Open http://localhost:4200.
 
 ## Tests
 

@@ -11,4 +11,6 @@ export interface TutorEvent {
   /** "auto" paces typing to the speech estimate. A number is characters per second. */
   speed?: 'auto' | number;
   lines?: number[];
+  /** Optional editor path so a lesson can switch files and languages. */
+  file?: string;
 }

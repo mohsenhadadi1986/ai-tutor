@@ -5,6 +5,7 @@ import type * as Monaco from 'monaco-editor';
 export class EditorService {
   readonly text = signal('');
   readonly highlightedLines = signal<number[]>([]);
+  readonly file = signal('');
 
   private monaco: typeof Monaco | null = null;
   private editor: Monaco.editor.IStandaloneCodeEditor | null = null;
@@ -32,6 +33,10 @@ export class EditorService {
       padding: { top: 12 },
     });
     this.highlight(this.highlightedLines());
+  }
+
+  setFile(file?: string): void {
+    this.file.set(file?.trim() ?? '');
   }
 
   setLanguage(language: string): void {

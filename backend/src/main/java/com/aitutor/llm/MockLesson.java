@@ -1,0 +1,207 @@
+package com.aitutor.llm;
+
+import java.util.List;
+
+import com.aitutor.event.TutorEvent;
+
+/** Deterministic Java + Angular sample used when no LLM key is configured. */
+public final class MockLesson {
+
+    private MockLesson() {}
+
+    public static List<TutorEvent> projectLesson(String topic) {
+        String asked = topic == null || topic.isBlank() ? "a small full-stack app" : topic.strip();
+        String controller =
+                """
+                package com.example.demo;
+
+                import org.springframework.web.bind.annotation.GetMapping;
+                import org.springframework.web.bind.annotation.RequestMapping;
+                import org.springframework.web.bind.annotation.RestController;
+
+                @RestController
+                @RequestMapping("/api/greetings")
+                class GreetingController {
+                    @GetMapping
+                    Greeting hello() {
+                        return new Greeting("Hello from Spring");
+                    }
+                }
+
+                record Greeting(String message) {}
+                """;
+        String service =
+                """
+                import { HttpClient } from '@angular/common/http';
+                import { Injectable } from '@angular/core';
+
+                @Injectable({ providedIn: 'root' })
+                export class GreetingService {
+                  constructor(private readonly http: HttpClient) {}
+
+                  load() {
+                    return this.http.get<{ message: string }>('/api/greetings');
+                  }
+                }
+                """;
+        return List.of(
+                new TutorEvent(
+                        "plan",
+                        "say",
+                        null,
+                        "You asked for this: "
+                                + asked.replaceAll("[.]+$", "")
+                                + ". We will treat it as a project, not a puzzle. First a plan, then architecture on the board, then a Spring API, then the Angular client.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "plan-board",
+                        "board_write",
+                        true,
+                        null,
+                        "text",
+                        "Plan → Arch → API → UI",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "arch",
+                        "say",
+                        null,
+                        "The browser runs Angular. It sends HTTP JSON to a Spring Boot controller. The controller is a thin HTTP layer. It returns a greeting record. Keep the UI and the API on opposite sides of that arrow.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "box-ui",
+                        "board_write",
+                        true,
+                        null,
+                        "box",
+                        "Angular UI",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "arrow",
+                        "board_write",
+                        true,
+                        null,
+                        "arrow",
+                        "HTTP GET /api/greetings",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "box-api",
+                        "board_write",
+                        true,
+                        null,
+                        "box",
+                        "Spring REST layer",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "java-intro",
+                        "say",
+                        null,
+                        "Here is a tiny controller. One mapping, one record. Notice the path and the return type. I will type it in Java, then highlight the mapping.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "java-code",
+                        "editor_type",
+                        true,
+                        null,
+                        null,
+                        null,
+                        "java",
+                        controller,
+                        "auto",
+                        null,
+                        "backend/src/main/java/com/example/demo/GreetingController.java"),
+                new TutorEvent(
+                        "java-mark",
+                        "highlight",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(8, 10, 12),
+                        null),
+                new TutorEvent(
+                        "ts-intro",
+                        "say",
+                        null,
+                        "Switch files. The Angular service injects HttpClient and calls that same path. The type of the JSON matches the Java record.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "ts-code",
+                        "editor_type",
+                        true,
+                        null,
+                        null,
+                        null,
+                        "typescript",
+                        service,
+                        "auto",
+                        null,
+                        "frontend/src/app/greeting.service.ts"),
+                new TutorEvent(
+                        "ts-mark",
+                        "highlight",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(8, 11),
+                        null),
+                new TutorEvent(
+                        "check",
+                        "ask_user",
+                        null,
+                        "If Angular called /api/hello instead, what would break first: the TypeScript compile, or the HTTP response?",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null));
+    }
+}
