@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
 import { LessonClientService } from './lesson-client.service';
 import { OrchestratorService } from './orchestrator.service';
+import { TerminalService } from './terminal.service';
 
 describe('App', () => {
   const start = vi.fn();
@@ -41,6 +43,28 @@ describe('App', () => {
             select: vi.fn(),
           },
         },
+        {
+          provide: CodeRunnerService,
+          useValue: {
+            running: signal(false),
+            lastResult: signal(null),
+            run: vi.fn(),
+            cancel: vi.fn(),
+            reset: vi.fn(),
+          },
+        },
+        {
+          provide: TerminalService,
+          useValue: {
+            text: signal(''),
+            attached: signal(false),
+            attach: vi.fn(),
+            write: vi.fn(),
+            writeln: vi.fn(),
+            writeStderr: vi.fn(),
+            clear: vi.fn(),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -74,5 +98,16 @@ describe('App', () => {
     ).find((button) => button.textContent?.includes('Download lesson'));
     expect(download).toBeTruthy();
     expect(download!.disabled).toBe(true);
+  });
+
+  it('shows a Run button and a terminal panel', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const run = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Run');
+    expect(run).toBeTruthy();
+    expect(run!.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Terminal');
   });
 });

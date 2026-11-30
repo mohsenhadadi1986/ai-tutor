@@ -1,4 +1,5 @@
 import { splitOutlineItems } from './board-text';
+import { formatRunLog, RunRecord } from './code-run';
 import { LessonFile, fileNameOf } from './lesson-files';
 
 export interface LessonSnapshot {
@@ -6,6 +7,7 @@ export interface LessonSnapshot {
   spoken: string[];
   board: Array<{ mode: string; content: string }>;
   files: LessonFile[];
+  runs?: RunRecord[];
 }
 
 export function lessonOutline(snapshot: LessonSnapshot): string[] {
@@ -39,6 +41,11 @@ export async function buildLessonZip(
   for (const file of snapshot.files) {
     zip.file(file.path, file.content ?? '');
   }
+  const runs = snapshot.runs ?? [];
+  runs.forEach((run, index) => {
+    const name = run.path.replace(/[^\w./-]+/g, '_').replace(/^\/+/, '') || 'snippet';
+    zip.file(`output/run-${index + 1}-${fileNameOf(name)}.txt`, formatRunLog(run) + '\n');
+  });
   return zip.generateAsync({ type: 'blob' });
 }
 
@@ -131,6 +138,16 @@ export async function buildLessonPdf(
       doc.text(file.path || fileNameOf(file.path), margin, y);
       y += 16;
       writeWrapped(file.content || '(empty)', 9, 12);
+    }
+  }
+
+  heading('Run output');
+  const runs = snapshot.runs ?? [];
+  if (runs.length === 0) {
+    writeWrapped('No programs were run.', 11);
+  } else {
+    for (const run of runs) {
+      writeWrapped(formatRunLog(run), 10, 10);
     }
   }
 

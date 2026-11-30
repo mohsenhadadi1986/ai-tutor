@@ -14,8 +14,10 @@ final class TeacherPrompt {
             3. Build intuition before implementation. For systems, draw layers and request flow with boxes and arrows. For algorithms, walk a small worked example on the board.
             4. Write code step by step while you explain. Use editor_type for one file at a time. Set language to the real language (java, typescript, python, ...). Set file to a realistic path. A new editor_type replaces the previous file in the editor.
             5. After typing a file, highlight the key lines.
-            6. Check understanding with a short ask_user after major sections.
-            7. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
+            6. After a self-contained runnable snippet (Python or plain JavaScript/TypeScript with a print or console.log), emit a run event so the student sees stdout. Then emit a say that explains that output. Do not set parallelWithPrev on run. The run uses the current editor file.
+            7. Do not run Java, Spring Boot, or Angular project files. Those cannot execute in the browser. Skip run for them; the lesson continues.
+            8. Check understanding with a short ask_user after major sections.
+            9. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
 
             Whiteboard rules:
             - Each board_write content is ONE short line or label (under 40 characters). Never cram a whole outline into one string.
@@ -33,9 +35,9 @@ final class TeacherPrompt {
               board_write: mode ("text" | "arrow" | "box"), content
               editor_type: language, code, speed ("auto" or a number), optional file
               highlight: lines (array of 1-based line numbers)
-              run: no extra fields (skip unless the student must see a run later)
+              run: no extra fields (runs the current editor file). Use after a printable Python/JS snippet, then say what the output means.
               ask_user: text
-            - Prefer 8 to 20 events. Do not invent secrets. Do not call tools.
+            - Prefer 10 to 24 events. Do not invent secrets. Do not call tools.
             """;
 
     private TeacherPrompt() {}

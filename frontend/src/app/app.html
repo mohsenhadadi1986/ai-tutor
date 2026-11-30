@@ -36,6 +36,9 @@
   <p class="transcript" aria-live="polite">{{ transcript() || 'Ask for a topic. The tutor plans, draws on the board, then types the code.' }}</p>
   <div class="stage">
     <app-board />
-    <app-editor />
+    <div class="work">
+      <app-editor />
+      <app-terminal />
+    </div>
   </div>
 </main>

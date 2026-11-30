@@ -74,6 +74,14 @@ class EventStreamParserTest {
     }
 
     @Test
+    void acceptsARunEventWithOptionalFile() {
+        List<TutorEvent> events = parser.push("{\"id\":\"r\",\"type\":\"run\",\"file\":\"main.py\"}");
+        assertEquals(1, events.size());
+        assertEquals("run", events.getFirst().type());
+        assertEquals("main.py", events.getFirst().file());
+    }
+
+    @Test
     void leftoverPartialObjectIsDroppedOnFinish() {
         List<TutorEvent> events = new ArrayList<>();
         events.addAll(parser.push("{\"id\":\"ok\",\"type\":\"say\",\"text\":\"Go\"}{\"id\":\"cut\",\"type\":\"say\",\"te"));

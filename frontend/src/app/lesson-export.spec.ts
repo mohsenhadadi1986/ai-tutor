@@ -55,6 +55,28 @@ describe('lesson export', () => {
     expect(zip.file('lesson.pdf')).toBeTruthy();
   });
 
+  it('includes run output in the zip', async () => {
+    const blob = await buildLessonZip({
+      title: 'Two Sum',
+      spoken: ['The run printed [0, 1].'],
+      board: [],
+      files: [{ path: 'examples/two_sum.py', language: 'python', content: 'print([0, 1])' }],
+      runs: [
+        {
+          path: 'examples/two_sum.py',
+          language: 'python',
+          stdout: '[0, 1]',
+          stderr: '',
+          status: 'ok',
+        },
+      ],
+    });
+    const zip = await JSZip.loadAsync(blob);
+    const log = await zip.file('output/run-1-two_sum.py.txt')?.async('string');
+    expect(log).toContain('[0, 1]');
+    expect(log).toContain('$ run examples/two_sum.py');
+  });
+
   it('derives an outline and a safe download name', () => {
     expect(
       lessonOutline({
