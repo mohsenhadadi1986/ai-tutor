@@ -107,4 +107,17 @@ describe('BoardService', () => {
     expect(mark.arrowY).toBeGreaterThan(mark.lineHeight);
     expect(mark.arrowY + 8).toBeLessThanOrEqual(mark.height);
   });
+
+  it('restores saved board marks fully revealed', () => {
+    const board = new BoardService();
+    board.restore([
+      { mode: 'text', content: 'Plan' },
+      { mode: 'box', content: 'API' },
+    ]);
+    expect(board.marks()).toHaveLength(2);
+    expect(board.marks()[0].revealed).toBe('Plan');
+    expect(board.marks()[0].progress).toBe(1);
+    expect(board.marks()[1].mode).toBe('box');
+    expect(board.marks()[1].top).toBeGreaterThan(board.marks()[0].top);
+  });
 });

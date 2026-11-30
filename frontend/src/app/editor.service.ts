@@ -156,6 +156,23 @@ export class EditorService {
     return this.files().filter(hasUserEdits);
   }
 
+  restore(files: readonly LessonFile[]): void {
+    this.reset();
+    const copy = files.map((file) => ({
+      path: file.path,
+      language: file.language || 'plaintext',
+      content: file.content ?? '',
+      tutorContent: file.tutorContent ?? file.content ?? '',
+    }));
+    this.files.set(copy);
+    const first = copy[0];
+    if (first) {
+      this.language = first.language;
+      this.select(first.path);
+    }
+    this.setEditable(copy.length > 0);
+  }
+
   highlight(lines: number[]): void {
     this.highlightedLines.set(lines);
     const editor = this.editor;

@@ -3,6 +3,7 @@ import { AudioService } from './audio.service';
 import { BoardMode, BoardService } from './board.service';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
+import { LessonFile, lessonFilePath, upsertFile } from './lesson-files';
 import { LessonSessionService } from './lesson-session.service';
 import { TutorEvent } from './tutor-event';
 
@@ -87,6 +88,32 @@ export class OrchestratorService {
 
   studentCanEdit(): boolean {
     return this.pausedForStudent() || this.waitingForUser() || (!this.playing() && this.editor.files().length > 0);
+  }
+
+  restoreSaved(events: readonly TutorEvent[], files: readonly LessonFile[]): void {
+    this.resetPlayback(false);
+    this.playing.set(false);
+    this.awaitingMore = false;
+    const restored = files.length > 0 ? [...files] : filesFromEvents(events);
+    this.editor.restore(restored);
+    const notes = events
+      .filter((event) => event.type === 'board_write')
+      .map((event) => ({ mode: (event.mode ?? 'text') as BoardMode, content: event.content ?? '' }));
+    this.board.restore(notes);
+    for (const note of notes) {
+      this.session.recordBoard(note.mode, note.content);
+    }
+    let lastSpeech = '';
+    for (const event of events) {
+      if (event.type === 'say' || event.type === 'ask_user') {
+        this.session.recordSay(event.text ?? '');
+        lastSpeech = event.text ?? lastSpeech;
+      }
+    }
+    this.transcript.set(lastSpeech);
+    if (events.length > 0) {
+      this.lastEventId.set(events[events.length - 1].id);
+    }
   }
 
   provideAnswer(text: string): void {
@@ -289,4 +316,22 @@ export class OrchestratorService {
     }
     return Math.max(400, (code.length / 28) * 1000);
   }
+}
+
+function filesFromEvents(events: readonly TutorEvent[]): LessonFile[] {
+  let files: LessonFile[] = [];
+  for (const event of events) {
+    if (event.type !== 'editor_type') {
+      continue;
+    }
+    const path = lessonFilePath(event.file, event.language);
+    const content = event.code ?? '';
+    files = upsertFile(files, {
+      path,
+      language: event.language ?? 'plaintext',
+      content,
+      tutorContent: content,
+    });
+  }
+  return files;
 }

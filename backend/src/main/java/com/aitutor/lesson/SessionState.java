@@ -1,6 +1,7 @@
 package com.aitutor.lesson;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
@@ -9,6 +10,7 @@ import com.aitutor.event.TutorEvent;
 
 public final class SessionState {
     private final String id;
+    private final UUID persistedId;
     private final String topic;
     private final List<TutorEvent> events = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
@@ -17,11 +19,16 @@ public final class SessionState {
 
     public SessionState(String id, String topic) {
         this.id = id;
+        this.persistedId = UUID.randomUUID();
         this.topic = topic;
     }
 
     public String id() {
         return id;
+    }
+
+    public UUID persistedId() {
+        return persistedId;
     }
 
     public String topic() {

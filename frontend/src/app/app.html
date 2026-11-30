@@ -33,6 +33,7 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  <app-saved-lessons (opened)="openSaved($event)" />
   <form class="ask" (submit)="submitQuestion($event)">
     <label>
       <span class="sr">{{ waitingForUser() ? 'Answer the tutor' : 'Ask a question' }}</span>

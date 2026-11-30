@@ -101,5 +101,18 @@ describe('EditorService', () => {
     expect(editor.files()[0].tutorContent).toBe('print(1)');
     expect(editor.editedFiles()).toHaveLength(1);
   });
+
+  it('restores saved files including the tutor baseline', () => {
+    const editor = new EditorService();
+    editor.restore([
+      { path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' },
+    ]);
+    expect(editor.files()).toEqual([
+      { path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' },
+    ]);
+    expect(editor.activePath()).toBe('main.py');
+    expect(editor.text()).toBe('print(2)');
+    expect(editor.editable()).toBe(true);
+  });
 });
 

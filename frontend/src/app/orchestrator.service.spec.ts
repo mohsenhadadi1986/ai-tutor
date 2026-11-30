@@ -35,12 +35,14 @@ describe('OrchestratorService', () => {
     stop: ReturnType<typeof vi.fn>;
     reset: ReturnType<typeof vi.fn>;
     setEditable: ReturnType<typeof vi.fn>;
+    restore: ReturnType<typeof vi.fn>;
     files: ReturnType<typeof vi.fn>;
   };
   let board: {
     write: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
     clear: ReturnType<typeof vi.fn>;
+    restore: ReturnType<typeof vi.fn>;
   };
   let runs: Gate[];
   let runner: {
@@ -82,12 +84,14 @@ describe('OrchestratorService', () => {
       stop: vi.fn(() => typing.shift()?.resolve()),
       reset: vi.fn(),
       setEditable: vi.fn(),
+      restore: vi.fn(),
       files: vi.fn(() => []),
     };
     board = {
       write: vi.fn(() => Promise.resolve()),
       stop: vi.fn(),
       clear: vi.fn(),
+      restore: vi.fn(),
     };
     runs = [];
     runner = {
@@ -353,6 +357,26 @@ describe('OrchestratorService', () => {
     expect(said).toEqual(['one', 'because the mapping is the HTTP path']);
     speech[0].resolve();
     service.endLive();
+  });
+
+  it('restores a saved lesson without speaking or running', () => {
+    service.restoreSaved(
+      [
+        { id: '1', type: 'say', text: 'Hello' },
+        { id: '2', type: 'board_write', mode: 'text', content: 'API' },
+        { id: '3', type: 'editor_type', language: 'python', code: 'print(1)', file: 'main.py' },
+      ],
+      [{ path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' }],
+    );
+    expect(audio.speak).not.toHaveBeenCalled();
+    expect(runner.run).not.toHaveBeenCalled();
+    expect(editor.restore).toHaveBeenCalledWith([
+      { path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' },
+    ]);
+    expect(board.restore).toHaveBeenCalledWith([{ mode: 'text', content: 'API' }]);
+    expect(service.transcript()).toBe('Hello');
+    expect(service.lastEventId()).toBe('3');
+    expect(service.playing()).toBe(false);
   });
 });
 

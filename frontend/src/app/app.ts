@@ -7,11 +7,14 @@ import { buildLessonZip, lessonFileName, loadLessonFont, saveBlob } from './less
 import { LessonClientService } from './lesson-client.service';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
+import { SavedLessonDetail } from './saved-lessons';
+import { SavedLessonsList } from './saved-lessons-list';
+import { toLessonFiles } from './saved-lessons.service';
 import { SpeechService } from './speech.service';
 
 @Component({
   selector: 'app-root',
-  imports: [BoardPane, EditorPane, TerminalPane],
+  imports: [BoardPane, EditorPane, TerminalPane, SavedLessonsList],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -40,6 +43,15 @@ export class App {
   protected teach(event: Event): void {
     event.preventDefault();
     this.lessons.start(this.topic());
+  }
+
+  protected openSaved(detail: SavedLessonDetail): void {
+    this.speech.abort();
+    this.lessons.interrupt();
+    this.topic.set(detail.topic);
+    this.lessons.title.set(detail.topic);
+    this.lessons.error.set('');
+    this.orchestrator.restoreSaved(detail.events, toLessonFiles(detail.files));
   }
 
   protected interrupt(): void {
