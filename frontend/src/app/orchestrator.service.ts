@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { AudioService } from './audio.service';
+import { BoardMode, BoardService } from './board.service';
 import { EditorService } from './editor.service';
 import { TutorEvent } from './tutor-event';
 
@@ -14,11 +15,13 @@ export class OrchestratorService {
   constructor(
     private readonly audio: AudioService,
     private readonly editor: EditorService,
+    private readonly board: BoardService,
   ) {}
 
   play(events: readonly TutorEvent[]): Promise<void> {
     this.audio.stop();
     this.editor.stop();
+    this.board.clear();
     const token = ++this.token;
     this.queue = groupEvents(events);
     this.transcript.set('');
@@ -31,6 +34,7 @@ export class OrchestratorService {
     this.queue = [];
     this.audio.stop();
     this.editor.stop();
+    this.board.stop();
     this.playing.set(false);
   }
 
@@ -72,6 +76,11 @@ export class OrchestratorService {
       }
       if (event.type === 'highlight') {
         this.editor.highlight(event.lines ?? []);
+        continue;
+      }
+      if (event.type === 'board_write') {
+        const mode: BoardMode = event.mode ?? 'text';
+        tasks.push(this.board.write(mode, event.content ?? '', speechMs ?? 1400));
       }
     }
     return Promise.all(tasks).then(() => undefined);

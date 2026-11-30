@@ -43,7 +43,15 @@ describe('App', () => {
     const button = fixture.nativeElement.querySelector('button.play') as HTMLButtonElement;
     button.click();
     expect(play).toHaveBeenCalledWith(twoSumLesson);
-    expect(twoSumLesson.map((event) => event.type)).toEqual(['say', 'editor_type', 'highlight']);
+    expect(twoSumLesson.map((event) => event.type)).toEqual([
+      'say',
+      'board_write',
+      'editor_type',
+      'highlight',
+      'board_write',
+      'board_write',
+    ]);
     expect(twoSumLesson[1].parallelWithPrev).toBe(true);
+    expect(twoSumLesson[2].parallelWithPrev).toBe(true);
   });
 });

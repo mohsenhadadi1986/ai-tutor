@@ -9,6 +9,9 @@
       <button type="button" class="stop" (click)="interrupt()" [disabled]="!playing()">Interrupt</button>
     </div>
   </header>
-  <p class="transcript" aria-live="polite">{{ transcript() || 'Press Play. The tutor speaks while the code is typed.' }}</p>
-  <app-editor />
+  <p class="transcript" aria-live="polite">{{ transcript() || 'Press Play. The tutor speaks, writes on the board, and types the code.' }}</p>
+  <div class="stage">
+    <app-board />
+    <app-editor />
+  </div>
 </main>

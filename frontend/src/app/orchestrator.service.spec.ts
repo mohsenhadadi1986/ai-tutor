@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AudioService, SpeechHandle } from './audio.service';
+import { BoardService } from './board.service';
 import { EditorService } from './editor.service';
 import { OrchestratorService } from './orchestrator.service';
 import { TutorEvent } from './tutor-event';
@@ -29,6 +30,11 @@ describe('OrchestratorService', () => {
     type: ReturnType<typeof vi.fn>;
     highlight: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
+  };
+  let board: {
+    write: ReturnType<typeof vi.fn>;
+    stop: ReturnType<typeof vi.fn>;
+    clear: ReturnType<typeof vi.fn>;
   };
   let service: OrchestratorService;
 
@@ -62,12 +68,18 @@ describe('OrchestratorService', () => {
       highlight: vi.fn((lines: number[]) => highlighted.push(lines)),
       stop: vi.fn(() => typing.shift()?.resolve()),
     };
+    board = {
+      write: vi.fn(() => Promise.resolve()),
+      stop: vi.fn(),
+      clear: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [
         OrchestratorService,
         { provide: AudioService, useValue: audio },
         { provide: EditorService, useValue: editor },
+        { provide: BoardService, useValue: board },
       ],
     });
     service = TestBed.inject(OrchestratorService);
@@ -116,6 +128,20 @@ describe('OrchestratorService', () => {
     await done;
   });
 
+  it('writes on the board while speech is still running', async () => {
+    const done = service.play([
+      say('s', 'Hello'),
+      { id: 'b', type: 'board_write', parallelWithPrev: true, mode: 'text', content: 'map' },
+    ]);
+
+    expect(said).toEqual(['Hello']);
+    expect(board.write).toHaveBeenCalledWith('text', 'map', 1000);
+    expect(speech[0]).toBeDefined();
+
+    speech[0].resolve();
+    await done;
+  });
+
   it('interrupt stops audio and drops the rest of the queue', async () => {
     const done = service.play([say('1', 'one'), say('2', 'two'), say('3', 'three')]);
     expect(said).toEqual(['one']);
@@ -125,6 +151,7 @@ describe('OrchestratorService', () => {
 
     expect(audio.stop).toHaveBeenCalled();
     expect(editor.stop).toHaveBeenCalled();
+    expect(board.stop).toHaveBeenCalled();
     expect(said).toEqual(['one']);
     expect(service.playing()).toBe(false);
   });
