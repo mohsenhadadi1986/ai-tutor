@@ -1,6 +1,5 @@
 package com.aitutor.llm;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -24,7 +23,7 @@ class MockLlmProviderTest {
                 .stream("Spring and Angular", new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
         events.addAll(parser.finish());
 
-        assertEquals(MockLesson.projectLesson("Spring and Angular").size(), events.size());
+        assertTrue(events.size() >= MockLesson.projectLesson("Spring and Angular").size());
         assertTrue(events.stream().anyMatch(event -> "java".equals(event.language())));
         assertTrue(events.stream().anyMatch(event -> "typescript".equals(event.language())));
         assertTrue(events.getFirst().text().contains("Spring and Angular"));

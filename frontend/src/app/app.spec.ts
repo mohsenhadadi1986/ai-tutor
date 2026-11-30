@@ -31,7 +31,16 @@ describe('App', () => {
             title: signal('Lesson'),
           },
         },
-        { provide: EditorService, useValue: { attach: vi.fn(), file: signal('') } },
+        {
+          provide: EditorService,
+          useValue: {
+            attach: vi.fn(),
+            file: signal(''),
+            files: signal([]),
+            activePath: signal(''),
+            select: vi.fn(),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -55,5 +64,15 @@ describe('App', () => {
     const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
     form.dispatchEvent(new Event('submit'));
     expect(start).toHaveBeenCalledWith('binary search');
+  });
+
+  it('shows a download button that stays disabled until there is a lesson', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const download = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Download lesson'));
+    expect(download).toBeTruthy();
+    expect(download!.disabled).toBe(true);
   });
 });

@@ -1,18 +1,61 @@
 /** ViewBox width of the board. Text must wrap inside this. */
 export const BOARD_VIEW_WIDTH = 640;
-export const BOARD_TEXT_MAX_CHARS = 34;
-export const BOARD_BOX_MAX_CHARS = 26;
-export const BOARD_TEXT_LINE_HEIGHT = 32;
-export const BOARD_BOX_LINE_HEIGHT = 22;
-export const BOARD_MARK_GAP = 18;
-export const BOARD_PAD_TOP = 28;
+export const BOARD_PAD_X = 24;
+export const BOARD_PAD_TOP = 24;
+export const BOARD_TEXT_SIZE = 28;
+export const BOARD_LABEL_SIZE = 20;
+export const BOARD_TEXT_LINE_HEIGHT = 34;
+export const BOARD_BOX_LINE_HEIGHT = 24;
+export const BOARD_MARK_GAP = 20;
+export const BOARD_BOX_PAD_X = 16;
+export const BOARD_BOX_PAD_Y = 14;
+export const BOARD_ARROW_GAP = 10;
+export const BOARD_ARROW_SIZE = 14;
+export const BOARD_INNER_WIDTH = BOARD_VIEW_WIDTH - BOARD_PAD_X * 2;
+/** @deprecated pixel wrap is the source of truth; kept for older tests */
+export const BOARD_TEXT_MAX_CHARS = 26;
+export const BOARD_BOX_MAX_CHARS = 22;
+export const BOARD_TEXT_MAX_WIDTH = BOARD_INNER_WIDTH;
 
-/** Split banners, newlines, and numbered/bulleted items, then wrap to the board width. */
-export function wrapBoardText(content: string, maxChars: number = BOARD_TEXT_MAX_CHARS): string[] {
+export type BoardMode = 'text' | 'arrow' | 'box';
+
+export interface BoardLayout {
+  lines: string[];
+  width: number;
+  height: number;
+  textX: number;
+  textBaseline: number;
+  lineHeight: number;
+  fontSize: number;
+  arrowY: number;
+  arrowWidth: number;
+}
+
+/**
+ * Caveat is a wide handwriting face. 0.72em is a safe average; wide glyphs cost more.
+ * Prefer canvas measurement when the font is available.
+ */
+export function estimateTextWidth(text: string, fontSize: number): number {
+  const measured = measureWithCanvas(text, fontSize);
+  if (measured !== null) {
+    return measured;
+  }
+  let width = 0;
+  for (const ch of text) {
+    width += glyphWidth(ch, fontSize);
+  }
+  return width;
+}
+
+export function wrapBoardText(
+  content: string,
+  maxWidth: number = BOARD_INNER_WIDTH,
+  fontSize: number = BOARD_TEXT_SIZE,
+): string[] {
   const items = splitOutlineItems(content);
   const lines: string[] = [];
   for (const item of items) {
-    lines.push(...wrapLine(item, maxChars));
+    lines.push(...wrapLine(item, maxWidth, fontSize));
   }
   return lines.length > 0 ? lines : [''];
 }
@@ -26,15 +69,64 @@ export function splitOutlineItems(content: string): string[] {
   return items.map((item) => item.trim()).filter((item) => item.length > 0);
 }
 
-export function markHeight(mode: 'text' | 'arrow' | 'box', lineCount: number): number {
-  const lines = Math.max(1, lineCount);
-  if (mode === 'text') {
-    return 10 + lines * BOARD_TEXT_LINE_HEIGHT;
-  }
+export function layoutBoardMark(mode: BoardMode, content: string): BoardLayout {
   if (mode === 'box') {
-    return Math.max(52, 24 + lines * BOARD_BOX_LINE_HEIGHT);
+    const fontSize = BOARD_LABEL_SIZE;
+    const lineHeight = BOARD_BOX_LINE_HEIGHT;
+    const maxInner = BOARD_INNER_WIDTH - BOARD_BOX_PAD_X * 2;
+    const lines = wrapBoardText(content, maxInner, fontSize);
+    const longest = Math.max(...lines.map((line) => estimateTextWidth(line, fontSize)), 0);
+    const width = clamp(Math.ceil(longest + BOARD_BOX_PAD_X * 2), 140, BOARD_INNER_WIDTH);
+    const height = BOARD_BOX_PAD_Y * 2 + Math.max(1, lines.length) * lineHeight;
+    return {
+      lines,
+      width,
+      height,
+      textX: BOARD_PAD_X + BOARD_BOX_PAD_X,
+      textBaseline: BOARD_BOX_PAD_Y + fontSize * 0.82,
+      lineHeight,
+      fontSize,
+      arrowY: 0,
+      arrowWidth: 0,
+    };
   }
-  return 36 + lines * BOARD_BOX_LINE_HEIGHT;
+  if (mode === 'arrow') {
+    const fontSize = BOARD_LABEL_SIZE;
+    const lineHeight = BOARD_BOX_LINE_HEIGHT;
+    const lines = wrapBoardText(content, BOARD_INNER_WIDTH, fontSize);
+    const longest = Math.max(...lines.map((line) => estimateTextWidth(line, fontSize)), 80);
+    const textHeight = Math.max(1, lines.length) * lineHeight;
+    const arrowWidth = clamp(Math.ceil(longest), 160, BOARD_INNER_WIDTH);
+    return {
+      lines,
+      width: arrowWidth,
+      height: textHeight + BOARD_ARROW_GAP + BOARD_ARROW_SIZE,
+      textX: BOARD_PAD_X,
+      textBaseline: fontSize * 0.82,
+      lineHeight,
+      fontSize,
+      arrowY: textHeight + BOARD_ARROW_GAP,
+      arrowWidth,
+    };
+  }
+  const fontSize = BOARD_TEXT_SIZE;
+  const lineHeight = BOARD_TEXT_LINE_HEIGHT;
+  const lines = wrapBoardText(content, BOARD_INNER_WIDTH, fontSize);
+  return {
+    lines,
+    width: BOARD_INNER_WIDTH,
+    height: Math.max(1, lines.length) * lineHeight,
+    textX: BOARD_PAD_X,
+    textBaseline: fontSize * 0.82,
+    lineHeight,
+    fontSize,
+    arrowY: 0,
+    arrowWidth: 0,
+  };
+}
+
+export function markHeight(mode: BoardMode, lineCount: number): number {
+  return layoutBoardMark(mode, 'x'.repeat(Math.max(1, lineCount))).height;
 }
 
 export function revealLines(lines: readonly string[], progress: number): string[] {
@@ -74,48 +166,125 @@ function splitList(chunk: string): string[] {
     return [];
   }
   return trimmed
-    .split(/\s+(?=(?:\d+[.)]\s+|[-•*]\s+))/)
+    .split(/\s+(?=(?:[1-9]\d?[.)]\s+|[-•*]\s+))/)
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
 }
 
-function wrapLine(text: string, maxChars: number): string[] {
-  const limit = Math.max(8, maxChars);
-  if (text.length <= limit) {
+function wrapLine(text: string, maxWidth: number, fontSize: number): string[] {
+  const limit = Math.max(24, maxWidth);
+  if (estimateTextWidth(text, fontSize) <= limit) {
     return [text];
   }
-  const words = text.split(/\s+/);
+  const tokens = tokenize(text);
   const lines: string[] = [];
   let current = '';
-  const pushWord = (word: string) => {
-    if (word.length > limit) {
-      if (current) {
-        lines.push(current);
-        current = '';
-      }
-      for (let i = 0; i < word.length; i += limit) {
-        const slice = word.slice(i, i + limit);
-        if (i + limit < word.length) {
-          lines.push(slice);
-        } else {
-          current = slice;
-        }
-      }
-      return;
+  const flush = () => {
+    const trimmed = current.trim();
+    if (trimmed) {
+      lines.push(trimmed);
     }
-    const next = current ? `${current} ${word}` : word;
-    if (next.length > limit) {
-      lines.push(current);
-      current = word;
+    current = '';
+  };
+  for (const token of tokens) {
+    if (!token) {
+      continue;
+    }
+    if (estimateTextWidth(token.trim(), fontSize) > limit) {
+      flush();
+      lines.push(...breakLongToken(token.trim(), limit, fontSize));
+      continue;
+    }
+    const next = current ? current + token : token;
+    if (current && estimateTextWidth(next.trim(), fontSize) > limit) {
+      flush();
+      current = token.trimStart();
     } else {
       current = next;
     }
-  };
-  for (const word of words) {
-    pushWord(word);
+  }
+  flush();
+  return lines.length > 0 ? lines : [text];
+}
+
+function tokenize(text: string): string[] {
+  return text.split(/(\s+|<--+>+|↔|→|←|—)/).filter((token) => token.length > 0);
+}
+
+function breakLongToken(token: string, maxWidth: number, fontSize: number): string[] {
+  const lines: string[] = [];
+  let current = '';
+  for (const ch of token) {
+    const next = current + ch;
+    if (current && estimateTextWidth(next, fontSize) > maxWidth) {
+      lines.push(current);
+      current = ch;
+    } else {
+      current = next;
+    }
   }
   if (current) {
     lines.push(current);
   }
   return lines;
+}
+
+function glyphWidth(ch: string, fontSize: number): number {
+  if (ch === ' ') {
+    return fontSize * 0.32;
+  }
+  if ("ilIjtfr.,:;!'|[]()/".includes(ch)) {
+    return fontSize * 0.3;
+  }
+  if ('mwMW@%—–…↔'.includes(ch) || ch === '→' || ch === '←') {
+    return fontSize * 0.95;
+  }
+  const code = ch.charCodeAt(0);
+  if (code > 0x2e80) {
+    return fontSize;
+  }
+  return fontSize * 0.74;
+}
+
+function measureWithCanvas(text: string, fontSize: number): number | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  try {
+    const ctx = canvasContext();
+    if (!ctx) {
+      return null;
+    }
+    ctx.font = `${fontSize}px Caveat, cursive`;
+    const width = ctx.measureText(text).width;
+    if (!width || !Number.isFinite(width)) {
+      return null;
+    }
+    // jsdom's measureText is often ~1px/char, which would under-wrap.
+    if (width < text.length * fontSize * 0.35) {
+      return null;
+    }
+    return width;
+  } catch {
+    return null;
+  }
+}
+
+let cachedContext: CanvasRenderingContext2D | null | undefined;
+
+function canvasContext(): CanvasRenderingContext2D | null {
+  if (cachedContext !== undefined) {
+    return cachedContext;
+  }
+  if (typeof document === 'undefined') {
+    cachedContext = null;
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  cachedContext = canvas.getContext('2d');
+  return cachedContext;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }

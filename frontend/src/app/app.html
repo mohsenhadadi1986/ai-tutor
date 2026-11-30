@@ -19,6 +19,14 @@
       <div class="actions">
         <button type="submit" class="play" [disabled]="playing() || !topic().trim()">Teach</button>
         <button type="button" class="stop" (click)="interrupt()" [disabled]="!playing()">Interrupt</button>
+        <button
+          type="button"
+          class="download"
+          (click)="download()"
+          [disabled]="!canDownload() || exporting()"
+        >
+          Download lesson (.zip)
+        </button>
       </div>
     </form>
   </header>

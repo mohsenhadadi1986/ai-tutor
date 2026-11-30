@@ -1,17 +1,22 @@
 import { Injectable, signal } from '@angular/core';
 import type * as Monaco from 'monaco-editor';
+import { LessonFile, lessonFilePath, upsertFile } from './lesson-files';
 
 @Injectable({ providedIn: 'root' })
 export class EditorService {
   readonly text = signal('');
   readonly highlightedLines = signal<number[]>([]);
   readonly file = signal('');
+  readonly files = signal<LessonFile[]>([]);
+  readonly activePath = signal('');
 
   private monaco: typeof Monaco | null = null;
   private editor: Monaco.editor.IStandaloneCodeEditor | null = null;
   private decorations: Monaco.editor.IEditorDecorationsCollection | null = null;
+  private models = new Map<string, Monaco.editor.ITextModel>();
   private language = 'plaintext';
   private typingToken = 0;
+  private typingPath = '';
 
   async attach(element: HTMLElement): Promise<void> {
     if (this.editor) {
@@ -32,11 +37,17 @@ export class EditorService {
       automaticLayout: true,
       padding: { top: 12 },
     });
-    this.highlight(this.highlightedLines());
+    const active = this.activePath();
+    if (active) {
+      this.showPath(active);
+    } else {
+      this.highlight(this.highlightedLines());
+    }
   }
 
   setFile(file?: string): void {
-    this.file.set(file?.trim() ?? '');
+    const path = lessonFilePath(file, this.language);
+    this.file.set(path);
   }
 
   setLanguage(language: string): void {
@@ -47,11 +58,29 @@ export class EditorService {
     }
   }
 
+  select(path: string): void {
+    const file = this.files().find((item) => item.path === path);
+    if (!file) {
+      return;
+    }
+    this.activePath.set(path);
+    this.file.set(path);
+    this.language = file.language;
+    this.text.set(file.content);
+    this.showPath(path);
+  }
+
   async type(code: string, durationMs: number): Promise<void> {
+    const path = lessonFilePath(this.file() || undefined, this.language);
+    const language = this.language;
+    this.ensureFile(path, language);
+    this.activePath.set(path);
+    this.file.set(path);
+    this.typingPath = path;
     const token = ++this.typingToken;
     this.highlight([]);
     if (code.length === 0) {
-      this.apply('');
+      this.writeFile(path, language, '');
       return;
     }
     const perChar = Math.max(16, durationMs / code.length);
@@ -59,7 +88,7 @@ export class EditorService {
       if (token !== this.typingToken) {
         return;
       }
-      this.apply(code.slice(0, i));
+      this.writeFile(path, language, code.slice(0, i));
       if (i < code.length) {
         await wait(perChar);
       }
@@ -68,6 +97,24 @@ export class EditorService {
 
   stop(): void {
     this.typingToken++;
+  }
+
+  reset(): void {
+    this.typingToken++;
+    this.typingPath = '';
+    this.files.set([]);
+    this.activePath.set('');
+    this.file.set('');
+    this.text.set('');
+    this.highlightedLines.set([]);
+    this.language = 'plaintext';
+    this.decorations?.clear();
+    this.decorations = null;
+    for (const model of this.models.values()) {
+      model.dispose();
+    }
+    this.models.clear();
+    this.editor?.setValue('');
   }
 
   highlight(lines: number[]): void {
@@ -86,16 +133,52 @@ export class EditorService {
     );
   }
 
-  private apply(value: string): void {
-    this.text.set(value);
-    const model = this.editor?.getModel();
-    if (!model || model.getValue() === value) {
+  private ensureFile(path: string, language: string): void {
+    if (this.files().some((file) => file.path === path)) {
       return;
     }
-    model.setValue(value);
+    this.files.update((files) => upsertFile(files, { path, language, content: '' }));
+  }
+
+  private writeFile(path: string, language: string, content: string): void {
+    this.files.update((files) => upsertFile(files, { path, language, content }));
+    if (this.activePath() === path) {
+      this.text.set(content);
+      this.applyVisible(path, language, content);
+    }
+  }
+
+  private showPath(path: string): void {
+    const file = this.files().find((item) => item.path === path);
+    if (!file) {
+      return;
+    }
+    this.applyVisible(file.path, file.language, file.content);
+    this.highlight(this.highlightedLines());
+  }
+
+  private applyVisible(path: string, language: string, content: string): void {
+    const monaco = this.monaco;
+    const editor = this.editor;
+    if (!monaco || !editor) {
+      return;
+    }
+    let model = this.models.get(path);
+    if (!model) {
+      model = monaco.editor.createModel(content, language, monaco.Uri.parse(`inmemory://lesson/${path}`));
+      this.models.set(path, model);
+    } else {
+      monaco.editor.setModelLanguage(model, language);
+      if (model.getValue() !== content) {
+        model.setValue(content);
+      }
+    }
+    if (editor.getModel() !== model) {
+      editor.setModel(model);
+    }
     const end = model.getFullModelRange().getEndPosition();
-    this.editor?.setPosition(end);
-    this.editor?.revealPosition(end);
+    editor.setPosition(end);
+    editor.revealPosition(end);
   }
 }
 

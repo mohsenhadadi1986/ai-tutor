@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AudioService, SpeechHandle } from './audio.service';
 import { BoardService } from './board.service';
 import { EditorService } from './editor.service';
+import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
 import { TutorEvent } from './tutor-event';
 
@@ -31,6 +32,7 @@ describe('OrchestratorService', () => {
     type: ReturnType<typeof vi.fn>;
     highlight: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
+    reset: ReturnType<typeof vi.fn>;
   };
   let board: {
     write: ReturnType<typeof vi.fn>;
@@ -69,6 +71,7 @@ describe('OrchestratorService', () => {
       }),
       highlight: vi.fn((lines: number[]) => highlighted.push(lines)),
       stop: vi.fn(() => typing.shift()?.resolve()),
+      reset: vi.fn(),
     };
     board = {
       write: vi.fn(() => Promise.resolve()),
@@ -79,6 +82,7 @@ describe('OrchestratorService', () => {
     TestBed.configureTestingModule({
       providers: [
         OrchestratorService,
+        LessonSessionService,
         { provide: AudioService, useValue: audio },
         { provide: EditorService, useValue: editor },
         { provide: BoardService, useValue: board },
@@ -142,6 +146,15 @@ describe('OrchestratorService', () => {
 
     speech[0].resolve();
     await done;
+  });
+
+  it('keeps spoken notes after interrupt so the lesson can be downloaded', async () => {
+    const session = TestBed.inject(LessonSessionService);
+    const done = service.play([say('1', 'one'), say('2', 'two')]);
+    expect(session.spoken()).toEqual(['one']);
+    service.interrupt();
+    await done;
+    expect(session.spoken()).toEqual(['one']);
   });
 
   it('interrupt stops audio and drops the rest of the queue', async () => {

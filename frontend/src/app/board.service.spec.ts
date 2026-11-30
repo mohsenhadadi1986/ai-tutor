@@ -77,7 +77,34 @@ describe('BoardService', () => {
     await pending;
     const mark = board.marks()[0];
     expect(mark.lines.length).toBeGreaterThan(1);
-    expect(mark.lines.every((line) => line.length <= 34)).toBe(true);
+    expect(mark.width).toBeLessThanOrEqual(592);
     expect(mark.height).toBeGreaterThan(40);
+  });
+
+  it('wraps a long box label inside a box that grows with the text', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const pending = board.write(
+      'box',
+      'Spring Boot (port 8080) <---> Angular (port 4200) REST API: GET/POST/PUT/DELETE',
+      80,
+    );
+    await vi.advanceTimersByTimeAsync(80);
+    await pending;
+    const mark = board.marks()[0];
+    expect(mark.lines.length).toBeGreaterThan(1);
+    expect(mark.width).toBeLessThanOrEqual(592);
+    expect(mark.height).toBeGreaterThan(52);
+  });
+
+  it('keeps arrow text above the shaft', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const pending = board.write('arrow', 'Spring Boot (port 8080) <---> Angular (port 4200)', 80);
+    await vi.advanceTimersByTimeAsync(80);
+    await pending;
+    const mark = board.marks()[0];
+    expect(mark.arrowY).toBeGreaterThan(mark.lineHeight);
+    expect(mark.arrowY + 8).toBeLessThanOrEqual(mark.height);
   });
 });

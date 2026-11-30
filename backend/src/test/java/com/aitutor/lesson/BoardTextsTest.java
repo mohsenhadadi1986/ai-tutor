@@ -25,4 +25,15 @@ class BoardTextsTest {
     void keepsExplicitNewlines() {
         assertEquals(List.of("left", "right"), BoardTexts.splitItems("left\nright"));
     }
+
+    @Test
+    void doesNotTreatPortNumbersAsListItems() {
+        assertEquals(
+                List.of("Angular frontend (port 4200) HttpClient JSON"),
+                BoardTexts.splitItems("Angular frontend (port 4200) HttpClient JSON"));
+        assertEquals(
+                List.of("Spring Boot (port 8080) <---> Angular (port 4200) REST API: GET/POST/PUT/DELETE"),
+                BoardTexts.splitItems(
+                        "Spring Boot (port 8080) <---> Angular (port 4200) REST API: GET/POST/PUT/DELETE"));
+    }
 }

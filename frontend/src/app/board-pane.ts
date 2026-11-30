@@ -1,5 +1,5 @@
 import { Component, computed, effect, ElementRef, inject, viewChild } from '@angular/core';
-import { BOARD_TEXT_LINE_HEIGHT, BOARD_VIEW_WIDTH } from './board-text';
+import { BOARD_PAD_X, BOARD_VIEW_WIDTH } from './board-text';
 import { BoardService } from './board.service';
 
 @Component({
@@ -11,8 +11,8 @@ export class BoardPane {
   private readonly board = inject(BoardService);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   protected readonly marks = this.board.marks;
-  protected readonly lineHeight = BOARD_TEXT_LINE_HEIGHT;
   protected readonly viewWidth = BOARD_VIEW_WIDTH;
+  protected readonly padX = BOARD_PAD_X;
   protected readonly height = computed(() => {
     const marks = this.marks();
     if (marks.length === 0) {

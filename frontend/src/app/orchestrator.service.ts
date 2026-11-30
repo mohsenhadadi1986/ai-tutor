@@ -2,6 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { AudioService } from './audio.service';
 import { BoardMode, BoardService } from './board.service';
 import { EditorService } from './editor.service';
+import { LessonSessionService } from './lesson-session.service';
 import { TutorEvent } from './tutor-event';
 
 @Injectable({ providedIn: 'root' })
@@ -21,6 +22,7 @@ export class OrchestratorService {
     private readonly audio: AudioService,
     private readonly editor: EditorService,
     private readonly board: BoardService,
+    private readonly session: LessonSessionService,
   ) {}
 
   play(events: readonly TutorEvent[]): Promise<void> {
@@ -67,12 +69,11 @@ export class OrchestratorService {
     this.wake();
     this.audio.stop();
     this.editor.stop();
-    if (!stopped) {
-      this.editor.setFile('');
-    }
     if (stopped) {
       this.board.stop();
     } else {
+      this.editor.reset();
+      this.session.reset();
       this.board.clear();
       this.transcript.set('');
     }
@@ -165,15 +166,17 @@ export class OrchestratorService {
 
   private startEvent(event: TutorEvent): void {
     if (event.type === 'say' || event.type === 'ask_user') {
-      const handle = this.audio.speak(event.text ?? '');
+      const text = event.text ?? '';
+      this.session.recordSay(text);
+      const handle = this.audio.speak(text);
       this.speechMs = handle.estimatedDurationMs;
-      this.transcript.set(event.text ?? '');
+      this.transcript.set(text);
       this.currentTasks.push(handle.finished);
       return;
     }
     if (event.type === 'editor_type') {
-      this.editor.setFile(event.file);
       this.editor.setLanguage(event.language ?? 'plaintext');
+      this.editor.setFile(event.file);
       this.currentTasks.push(this.editor.type(event.code ?? '', this.durationFor(event, this.speechMs)));
       return;
     }
@@ -183,6 +186,7 @@ export class OrchestratorService {
     }
     if (event.type === 'board_write') {
       const mode: BoardMode = event.mode ?? 'text';
+      this.session.recordBoard(mode, event.content ?? '');
       this.currentTasks.push(this.board.write(mode, event.content ?? '', this.speechMs ?? 1400));
     }
   }

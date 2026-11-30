@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public final class BoardTexts {
 
     private static final Pattern HEADING = Pattern.compile("={2,}\\s*([^=]+?)\\s*={2,}");
-    private static final Pattern LIST_SPLIT = Pattern.compile("\\s+(?=(?:\\d+[.)]\\s+|[-•*]\\s+))");
+    private static final Pattern LIST_SPLIT = Pattern.compile("\\s+(?=(?:[1-9]\\d?[.)]\\s+|[-•*]\\s+))");
 
     private BoardTexts() {}
 

@@ -1,13 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import {
-  BOARD_BOX_MAX_CHARS,
-  BOARD_MARK_GAP,
-  BOARD_PAD_TOP,
-  BOARD_TEXT_MAX_CHARS,
-  markHeight,
-  revealLines,
-  wrapBoardText,
-} from './board-text';
+import { BOARD_MARK_GAP, BOARD_PAD_TOP, layoutBoardMark, revealLines } from './board-text';
 
 export type BoardMode = 'text' | 'arrow' | 'box';
 
@@ -22,6 +14,11 @@ export interface BoardMark {
   top: number;
   height: number;
   width: number;
+  textX: number;
+  textBaseline: number;
+  lineHeight: number;
+  arrowY: number;
+  arrowWidth: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -34,10 +31,7 @@ export class BoardService {
   async write(mode: BoardMode, content: string, durationMs: number): Promise<void> {
     const generation = this.generation;
     const id = String(this.nextId++);
-    const maxChars = mode === 'text' ? BOARD_TEXT_MAX_CHARS : BOARD_BOX_MAX_CHARS;
-    const lines = wrapBoardText(content, maxChars);
-    const height = markHeight(mode, lines.length);
-    const width = mode === 'box' ? 520 : 280;
+    const layout = layoutBoardMark(mode, content);
     const top = nextTop(this.marks());
     this.marks.update((marks) => [
       ...marks,
@@ -45,13 +39,18 @@ export class BoardService {
         id,
         mode,
         content,
-        lines,
+        lines: layout.lines,
         revealed: '',
         revealedLines: [],
         progress: 0,
         top,
-        height,
-        width,
+        height: layout.height,
+        width: layout.width,
+        textX: layout.textX,
+        textBaseline: layout.textBaseline,
+        lineHeight: layout.lineHeight,
+        arrowY: layout.arrowY,
+        arrowWidth: layout.arrowWidth,
       },
     ]);
 
@@ -62,7 +61,7 @@ export class BoardService {
         return;
       }
       const progress = revealProgress(mode, frame / frames);
-      const revealedLines = revealLines(lines, progress);
+      const revealedLines = revealLines(layout.lines, progress);
       this.marks.update((marks) =>
         marks.map((mark) =>
           mark.id === id

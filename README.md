@@ -10,6 +10,8 @@ docker compose up --build
 
 Open http://localhost:4200, keep or edit **What do you want to learn?**, and press **Teach**. Interrupt cancels speech and the backend stream for that session.
 
+The editor keeps every typed file for the session. Switch files from the list beside the editor. **Download lesson (.zip)** (during or after the lesson) saves those files plus a PDF of the explanation, outline, board text, and code.
+
 With no API key, the backend streams a deterministic Java + Angular sample lesson.
 
 ## LLM configuration
