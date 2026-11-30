@@ -1,15 +1,39 @@
 <main class="tutor">
   <header>
-    <div>
-      <p class="eyebrow">Lesson</p>
-      <h1>Two Sum</h1>
+    <div class="heading">
+      <p class="eyebrow">AI Tutor</p>
+      <h1>{{ title() }}</h1>
     </div>
-    <div class="actions">
-      <button type="button" class="play" (click)="play()" [disabled]="playing()">Play</button>
-      <button type="button" class="stop" (click)="interrupt()" [disabled]="!playing()">Interrupt</button>
-    </div>
+    <form class="topic" (submit)="teach($event)">
+      <label>
+        <span class="sr">What do you want to learn?</span>
+        <input
+          type="text"
+          name="topic"
+          [value]="topic()"
+          (input)="topic.set($any($event.target).value)"
+          placeholder="What do you want to learn?"
+          [disabled]="playing()"
+        />
+      </label>
+      <div class="actions">
+        <button type="submit" class="play" [disabled]="playing() || !topic().trim()">Teach</button>
+        <button type="button" class="stop" (click)="interrupt()" [disabled]="!playing()">Interrupt</button>
+        <button
+          type="button"
+          class="download"
+          (click)="download()"
+          [disabled]="!canDownload() || exporting()"
+        >
+          Download lesson (.zip)
+        </button>
+      </div>
+    </form>
   </header>
-  <p class="transcript" aria-live="polite">{{ transcript() || 'Press Play. The tutor speaks, writes on the board, and types the code.' }}</p>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <p class="transcript" aria-live="polite">{{ transcript() || 'Ask for a topic. The tutor plans, draws on the board, then types the code.' }}</p>
   <div class="stage">
     <app-board />
     <app-editor />

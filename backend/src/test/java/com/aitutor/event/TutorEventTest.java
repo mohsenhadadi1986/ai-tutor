@@ -14,11 +14,12 @@ class TutorEventTest {
 
     @Test
     void readsTheSharedEventContract() throws Exception {
-        String json = """
+        String json =
+                """
                 [
                   {"id":"intro","type":"say","text":"Hello"},
                   {"id":"code","type":"editor_type","parallelWithPrev":true,"language":"python","code":"x = 1","speed":"auto"},
-                  {"id":"pace","type":"editor_type","code":"ab","speed":12},
+                  {"id":"pace","type":"editor_type","code":"ab","speed":12,"file":"app.ts"},
                   {"id":"mark","type":"highlight","lines":[2,6]}
                 ]
                 """;
@@ -30,6 +31,7 @@ class TutorEventTest {
         assertEquals(Boolean.TRUE, events.get(1).parallelWithPrev());
         assertEquals("auto", events.get(1).speed());
         assertEquals(12, events.get(2).speed());
+        assertEquals("app.ts", events.get(2).file());
         assertEquals(List.of(2, 6), events.get(3).lines());
     }
 }

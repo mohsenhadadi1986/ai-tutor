@@ -34,4 +34,45 @@ describe('EditorService', () => {
     editor.highlight([2, 6]);
     expect(editor.highlightedLines()).toEqual([2, 6]);
   });
+
+  it('tracks the current file path for multi-file lessons', () => {
+    const editor = new EditorService();
+    editor.setFile('GreetingController.java');
+    expect(editor.file()).toBe('GreetingController.java');
+  });
+
+  it('keeps each named file and shows it again after a switch', async () => {
+    vi.useFakeTimers();
+    const editor = new EditorService();
+    editor.setLanguage('java');
+    editor.setFile('backend/src/Main.java');
+    const first = editor.type('class A {}', 200);
+    await vi.advanceTimersByTimeAsync(400);
+    await first;
+    editor.setLanguage('typescript');
+    editor.setFile('frontend/src/app/a.ts');
+    const second = editor.type('export const a = 1;', 200);
+    await vi.advanceTimersByTimeAsync(400);
+    await second;
+    expect(editor.files().map((file) => file.path)).toEqual([
+      'backend/src/Main.java',
+      'frontend/src/app/a.ts',
+    ]);
+    expect(editor.files()[0].content).toBe('class A {}');
+    editor.select('backend/src/Main.java');
+    expect(editor.text()).toBe('class A {}');
+    expect(editor.activePath()).toBe('backend/src/Main.java');
+  });
+
+  it('stores an untitled single file under a language default', async () => {
+    vi.useFakeTimers();
+    const editor = new EditorService();
+    editor.setLanguage('python');
+    const pending = editor.type('def two_sum():\n    return []', 200);
+    await vi.advanceTimersByTimeAsync(800);
+    await pending;
+    expect(editor.files()[0]?.path).toBe('main.py');
+    expect(editor.files()[0]?.content).toContain('two_sum');
+  });
 });
+

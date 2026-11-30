@@ -1,41 +1,65 @@
 <section class="board" aria-label="Whiteboard">
   <p class="label">Whiteboard</p>
-  <svg [attr.viewBox]="'0 0 640 ' + height()" role="img">
-    <defs>
-      <marker id="board-arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
-        <path d="M0,0 L7,3 L0,6 Z" />
-      </marker>
-    </defs>
-    @for (mark of marks(); track mark.id) {
-      @switch (mark.mode) {
-        @case ('text') {
-          <text class="hand" x="28" [attr.y]="mark.top">{{ mark.revealed }}</text>
+  <div #scroller class="scroller">
+    <svg
+      [attr.viewBox]="'0 0 ' + viewWidth + ' ' + height()"
+      [style.aspect-ratio]="viewWidth + ' / ' + height()"
+      preserveAspectRatio="xMinYMin meet"
+      role="img"
+    >
+      <defs>
+        <clipPath [attr.id]="'board-clip'">
+          <rect x="0" y="0" [attr.width]="viewWidth" [attr.height]="height()" />
+        </clipPath>
+        <marker id="board-arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" />
+        </marker>
+      </defs>
+      <g clip-path="url(#board-clip)">
+        @for (mark of marks(); track mark.id) {
+          @switch (mark.mode) {
+            @case ('text') {
+              <text class="hand" [attr.x]="mark.textX" [attr.y]="mark.top + mark.textBaseline">
+                @for (line of mark.revealedLines; track $index) {
+                  <tspan [attr.x]="mark.textX" [attr.dy]="$index === 0 ? 0 : mark.lineHeight">{{ line }}</tspan>
+                }
+              </text>
+            }
+            @case ('box') {
+              <rect
+                class="stroke"
+                [attr.x]="padX"
+                [attr.y]="mark.top"
+                [attr.width]="mark.width"
+                [attr.height]="mark.height"
+                rx="8"
+                [attr.stroke-dasharray]="2 * (mark.width + mark.height)"
+                [attr.stroke-dashoffset]="2 * (mark.width + mark.height) * (1 - mark.progress)"
+              />
+              <text class="label-ink" [attr.x]="mark.textX" [attr.y]="mark.top + mark.textBaseline">
+                @for (line of mark.revealedLines; track $index) {
+                  <tspan [attr.x]="mark.textX" [attr.dy]="$index === 0 ? 0 : mark.lineHeight">{{ line }}</tspan>
+                }
+              </text>
+            }
+            @case ('arrow') {
+              <text class="label-ink" [attr.x]="mark.textX" [attr.y]="mark.top + mark.textBaseline">
+                @for (line of mark.revealedLines; track $index) {
+                  <tspan [attr.x]="mark.textX" [attr.dy]="$index === 0 ? 0 : mark.lineHeight">{{ line }}</tspan>
+                }
+              </text>
+              <line
+                class="stroke"
+                [attr.x1]="padX"
+                [attr.y1]="mark.top + mark.arrowY"
+                [attr.x2]="padX + mark.arrowWidth * mark.progress"
+                [attr.y2]="mark.top + mark.arrowY"
+                marker-end="url(#board-arrow)"
+              />
+            }
+          }
         }
-        @case ('box') {
-          <rect
-            class="stroke"
-            x="28"
-            [attr.y]="mark.top - 28"
-            width="300"
-            height="52"
-            rx="8"
-            [attr.stroke-dasharray]="704"
-            [attr.stroke-dashoffset]="704 * (1 - mark.progress)"
-          />
-          <text class="label-ink" x="44" [attr.y]="mark.top + 4">{{ mark.revealed }}</text>
-        }
-        @case ('arrow') {
-          <line
-            class="stroke"
-            x1="28"
-            [attr.y1]="mark.top"
-            [attr.x2]="28 + 280 * mark.progress"
-            [attr.y2]="mark.top"
-            marker-end="url(#board-arrow)"
-          />
-          <text class="label-ink" x="36" [attr.y]="mark.top - 14">{{ mark.revealed }}</text>
-        }
-      }
-    }
-  </svg>
+      </g>
+    </svg>
+  </div>
 </section>

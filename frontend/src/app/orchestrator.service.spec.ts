@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AudioService, SpeechHandle } from './audio.service';
 import { BoardService } from './board.service';
 import { EditorService } from './editor.service';
+import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
 import { TutorEvent } from './tutor-event';
 
@@ -27,9 +28,11 @@ describe('OrchestratorService', () => {
   let audio: { speak: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
   let editor: {
     setLanguage: ReturnType<typeof vi.fn>;
+    setFile: ReturnType<typeof vi.fn>;
     type: ReturnType<typeof vi.fn>;
     highlight: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
+    reset: ReturnType<typeof vi.fn>;
   };
   let board: {
     write: ReturnType<typeof vi.fn>;
@@ -59,6 +62,7 @@ describe('OrchestratorService', () => {
     };
     editor = {
       setLanguage: vi.fn(),
+      setFile: vi.fn(),
       type: vi.fn((code: string, durationMs: number) => {
         typed.push({ code, durationMs });
         const pending = gate();
@@ -67,6 +71,7 @@ describe('OrchestratorService', () => {
       }),
       highlight: vi.fn((lines: number[]) => highlighted.push(lines)),
       stop: vi.fn(() => typing.shift()?.resolve()),
+      reset: vi.fn(),
     };
     board = {
       write: vi.fn(() => Promise.resolve()),
@@ -77,6 +82,7 @@ describe('OrchestratorService', () => {
     TestBed.configureTestingModule({
       providers: [
         OrchestratorService,
+        LessonSessionService,
         { provide: AudioService, useValue: audio },
         { provide: EditorService, useValue: editor },
         { provide: BoardService, useValue: board },
@@ -142,6 +148,15 @@ describe('OrchestratorService', () => {
     await done;
   });
 
+  it('keeps spoken notes after interrupt so the lesson can be downloaded', async () => {
+    const session = TestBed.inject(LessonSessionService);
+    const done = service.play([say('1', 'one'), say('2', 'two')]);
+    expect(session.spoken()).toEqual(['one']);
+    service.interrupt();
+    await done;
+    expect(session.spoken()).toEqual(['one']);
+  });
+
   it('interrupt stops audio and drops the rest of the queue', async () => {
     const done = service.play([say('1', 'one'), say('2', 'two'), say('3', 'three')]);
     expect(said).toEqual(['one']);
@@ -154,6 +169,64 @@ describe('OrchestratorService', () => {
     expect(board.stop).toHaveBeenCalled();
     expect(said).toEqual(['one']);
     expect(service.playing()).toBe(false);
+  });
+
+  it('plays streamed events as they arrive, including a later parallel event', async () => {
+    const done = service.beginLive();
+    service.enqueue(say('s', 'Hello'));
+    await flush();
+    expect(said).toEqual(['Hello']);
+    expect(typed).toEqual([]);
+
+    service.enqueue({
+      id: 'e',
+      type: 'editor_type',
+      parallelWithPrev: true,
+      language: 'java',
+      file: 'Hello.java',
+      code: 'class Hello {}',
+      speed: 'auto',
+    });
+    await flush();
+    expect(editor.setFile).toHaveBeenCalledWith('Hello.java');
+    expect(editor.setLanguage).toHaveBeenCalledWith('java');
+    expect(typed[0]?.code).toBe('class Hello {}');
+
+    speech[0].resolve();
+    typing[0].resolve();
+    service.endLive();
+    await done;
+    expect(service.playing()).toBe(false);
+  });
+
+  it('does not attach a later section to the group that is still speaking', async () => {
+    const done = service.beginLive();
+    service.enqueue(say('s', 'Hello'));
+    await flush();
+    service.enqueue(say('next', 'Now the API'));
+    service.enqueue({
+      id: 'code',
+      type: 'editor_type',
+      parallelWithPrev: true,
+      language: 'java',
+      file: 'Api.java',
+      code: 'class Api {}',
+      speed: 'auto',
+    });
+    await flush();
+    expect(said).toEqual(['Hello']);
+    expect(typed).toEqual([]);
+
+    speech[0].resolve();
+    await flush();
+    expect(said).toEqual(['Hello', 'Now the API']);
+    expect(editor.setFile).toHaveBeenCalledWith('Api.java');
+    expect(typed[0]?.code).toBe('class Api {}');
+
+    speech[1].resolve();
+    typing[0].resolve();
+    service.endLive();
+    await done;
   });
 });
 
