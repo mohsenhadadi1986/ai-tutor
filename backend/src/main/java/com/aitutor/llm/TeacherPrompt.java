@@ -1,6 +1,9 @@
 package com.aitutor.llm;
 
 import com.aitutor.lesson.LessonSnapshot;
+import com.aitutor.project.ImportedFile;
+import com.aitutor.project.SnippetSelector;
+import com.aitutor.project.StudentProject;
 
 final class TeacherPrompt {
 
@@ -23,6 +26,7 @@ final class TeacherPrompt {
             10. If the student sends a code review snapshot (edits and/or a failed run), do not continue the lecture yet. Teach the mistake: one short hint (say, optional board_write), then editor_type the fix for that file, highlight the changed lines, and run again if it is Python or JS. Praise a correct solution in one short say. Never dump the full answer in the first sentence.
             11. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
             12. Spoken delivery: short spoken sentences (one idea each), no markdown in say text. Ask a check question after a concept, not after every line. If the student interrupts, answers wrongly, or breaks the code, slow down and re-explain with a smaller example before continuing. Adapt the pace to the student.
+            13. If the student imported a project, teach FROM that code. Open their files with editor_type using the exact path and content (then a small edit). Highlight real lines. Draw architecture from the index (pom.xml, package.json, angular.json, class outlines). Do not dump the whole repo. Do not invent files that are not in the project unless a tiny illustration is needed.
 
             Whiteboard rules:
             - Each board_write content is ONE short line or label (under 40 characters). Never cram a whole outline into one string.
@@ -48,10 +52,21 @@ final class TeacherPrompt {
     private TeacherPrompt() {}
 
     static String userMessage(String topic) {
-        return "Teach me this:\n\n" + topic.strip();
+        return userMessage(topic, null);
+    }
+
+    static String userMessage(String topic, StudentProject project) {
+        StringBuilder text = new StringBuilder();
+        text.append("Teach me this:\n\n").append(topic == null ? "" : topic.strip()).append('\n');
+        appendProject(text, project, topic);
+        return text.toString();
     }
 
     static String followUpMessage(String topic, LessonSnapshot snapshot) {
+        return followUpMessage(topic, snapshot, null);
+    }
+
+    static String followUpMessage(String topic, LessonSnapshot snapshot, StudentProject project) {
         StringBuilder text = new StringBuilder();
         text.append("The student asked to learn:\n").append(topic == null ? "" : topic.strip()).append("\n\n");
         if (snapshot != null && snapshot.hasQuestion()) {
@@ -74,7 +89,10 @@ final class TeacherPrompt {
                 text.append("- ").append(note.mode()).append(": ").append(note.content()).append('\n');
             }
         }
-        if (snapshot != null && !snapshot.files().isEmpty()) {
+        if (project != null && project.present()) {
+            appendProject(text, project, snapshot != null ? snapshot.question() : topic);
+            appendChangedFiles(text, snapshot);
+        } else if (snapshot != null && !snapshot.files().isEmpty()) {
             text.append("Current files:\n");
             for (var file : snapshot.files()) {
                 text.append("### ").append(file.path()).append(" (").append(file.language()).append(")\n");
@@ -89,6 +107,10 @@ final class TeacherPrompt {
     }
 
     static String reviewMessage(String topic, LessonSnapshot snapshot) {
+        return reviewMessage(topic, snapshot, null);
+    }
+
+    static String reviewMessage(String topic, LessonSnapshot snapshot, StudentProject project) {
         StringBuilder text = new StringBuilder();
         text.append("The student asked to learn:\n").append(topic == null ? "" : topic.strip()).append("\n\n");
         text.append("They asked you to review their code");
@@ -135,10 +157,74 @@ final class TeacherPrompt {
                 }
             }
         }
+        if (project != null && project.present()) {
+            appendProject(text, project, snapshot != null ? snapshot.reason() : topic);
+        }
         text.append(
                 """
                 Review like a teacher. Hint first. Then type the fix with editor_type, highlight the changed lines, and run again if the file is Python or JS. If the student is already correct, praise them briefly and skip the rewrite. Reply with a JSON array of TutorEvent objects.
                 """);
         return text.toString();
+    }
+
+    private static void appendProject(StringBuilder text, StudentProject project, String query) {
+        if (project == null || !project.present()) {
+            return;
+        }
+        var index = project.index();
+        text.append("\nThe student imported their project \"")
+                .append(project.label())
+                .append("\" (")
+                .append(index == null ? project.files().size() : index.fileCount())
+                .append(" files).\n");
+        if (index != null && !index.languages().isEmpty()) {
+            text.append("Languages: ").append(String.join(", ", index.languages())).append('\n');
+        }
+        if (index != null && !index.keyFiles().isEmpty()) {
+            text.append("Key files: ").append(String.join(", ", index.keyFiles())).append('\n');
+        }
+        if (index != null && !index.tree().isEmpty()) {
+            text.append("File tree:\n");
+            int n = 0;
+            for (String path : index.tree()) {
+                text.append("- ").append(path).append('\n');
+                if (++n >= 40) {
+                    text.append("- …\n");
+                    break;
+                }
+            }
+        }
+        if (index != null && !index.outlines().isEmpty()) {
+            text.append("Outlines:\n");
+            int n = 0;
+            for (var outline : index.outlines()) {
+                text.append("- ")
+                        .append(outline.kind())
+                        .append(' ')
+                        .append(outline.name())
+                        .append(" in ")
+                        .append(outline.path())
+                        .append('\n');
+                if (++n >= 30) {
+                    break;
+                }
+            }
+        }
+        text.append("Relevant snippets (teach from these; keep prompts small):\n");
+        for (ImportedFile file : SnippetSelector.select(project, query)) {
+            text.append("### ").append(file.path()).append(" (").append(file.language()).append(")\n");
+            text.append(file.content()).append("\n\n");
+        }
+    }
+
+    private static void appendChangedFiles(StringBuilder text, LessonSnapshot snapshot) {
+        if (snapshot == null || snapshot.files().isEmpty()) {
+            return;
+        }
+        text.append("Current editor files:\n");
+        for (var file : snapshot.files()) {
+            text.append("### ").append(file.path()).append(" (").append(file.language()).append(")\n");
+            text.append(file.content()).append("\n\n");
+        }
     }
 }

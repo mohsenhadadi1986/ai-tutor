@@ -2,6 +2,7 @@ package com.aitutor.llm;
 
 import com.aitutor.lesson.LessonSnapshot;
 import com.aitutor.lesson.StreamCancel;
+import com.aitutor.project.StudentProject;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Streams a fixed Java + Angular lesson as JSON chunks. Used when no API key is set. */
@@ -26,19 +27,39 @@ public final class MockLlmProvider implements LlmProvider {
 
     @Override
     public void stream(String topic, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
-        emit(mapper.writeValueAsString(MockLesson.projectLesson(topic)), cancel, chunks);
+        stream(topic, null, cancel, chunks);
+    }
+
+    @Override
+    public void stream(String topic, StudentProject project, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        emit(mapper.writeValueAsString(MockLesson.projectLesson(topic, project)), cancel, chunks);
     }
 
     @Override
     public void followUp(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
             throws Exception {
-        emit(mapper.writeValueAsString(MockLesson.answerQuestion(topic, snapshot)), cancel, chunks);
+        followUp(topic, snapshot, null, cancel, chunks);
+    }
+
+    @Override
+    public void followUp(
+            String topic, LessonSnapshot snapshot, StudentProject project, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        emit(mapper.writeValueAsString(MockLesson.answerQuestion(topic, snapshot, project)), cancel, chunks);
     }
 
     @Override
     public void review(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
             throws Exception {
-        emit(mapper.writeValueAsString(MockLesson.reviewCode(topic, snapshot)), cancel, chunks);
+        review(topic, snapshot, null, cancel, chunks);
+    }
+
+    @Override
+    public void review(
+            String topic, LessonSnapshot snapshot, StudentProject project, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        emit(mapper.writeValueAsString(MockLesson.reviewCode(topic, snapshot, project)), cancel, chunks);
     }
 
     private void emit(String json, StreamCancel cancel, ChunkConsumer chunks) throws Exception {

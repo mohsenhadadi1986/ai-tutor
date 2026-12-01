@@ -34,7 +34,7 @@ public class LessonWebSocketHandler extends TextWebSocketHandler {
         }
         String type = node.path("type").asText("");
         if ("start".equals(type) || "start_lesson".equals(type)) {
-            lessons.start(session, node.path("topic").asText(""));
+            lessons.start(session, node.path("topic").asText(""), node.path("projectId").asText(""));
             return;
         }
         if ("ask".equals(type)) {

@@ -26,6 +26,28 @@ describe('LessonClientService', () => {
     expect(client.sessionOpen()).toBe(true);
   });
 
+  it('sends projectId and keeps imported files after start', () => {
+    const { client, socket, editor } = setup();
+    const projectFile = {
+      path: 'src/Hello.java',
+      language: 'java',
+      content: 'class Hello {}',
+      tutorContent: 'class Hello {}',
+      origin: 'project' as const,
+    };
+    editor.files = () => [projectFile];
+    editor.restore = vi.fn();
+    editor.setEditable = vi.fn();
+
+    client.start('explain Hello', 'proj-1');
+    socket.onopen?.(new Event('open'));
+    expect(socket.sent).toEqual([
+      JSON.stringify({ type: 'start', topic: 'explain Hello', projectId: 'proj-1' }),
+    ]);
+    expect(editor.restore).toHaveBeenCalledWith([projectFile]);
+    expect(editor.setEditable).toHaveBeenCalledWith(false);
+  });
+
   it('interrupt tells the backend to cancel the session', () => {
     const { client, orchestrator, socket } = setup();
 
@@ -159,7 +181,13 @@ describe('LessonClientService', () => {
 
 function setup(): {
   client: LessonClientService;
-  editor: { files: () => unknown[]; activePath: () => string; file: () => string };
+  editor: {
+    files: () => unknown[];
+    activePath: () => string;
+    file: () => string;
+    restore?: ReturnType<typeof vi.fn>;
+    setEditable?: ReturnType<typeof vi.fn>;
+  };
   orchestrator: {
     beginLive: ReturnType<typeof vi.fn>;
     enqueue: ReturnType<typeof vi.fn>;

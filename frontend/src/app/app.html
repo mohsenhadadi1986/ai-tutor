@@ -59,6 +59,7 @@
         Speak
       </label>
     </div>
+    <app-project-panel [disabled]="playing()" (imported)="useProject($event)" (cleared)="clearProject()" />
   </header>
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>

@@ -82,4 +82,31 @@ class MockLlmProviderTest {
         assertTrue(events.stream().anyMatch(event -> "run".equals(event.type())));
         assertTrue(events.stream().anyMatch(event -> event.code() != null && event.code().contains("if need in seen")));
     }
+
+    @Test
+    void projectAwareLessonOpensImportedFileAndTypesAChange() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
+        List<TutorEvent> events = new ArrayList<>();
+        var files = List.of(
+                new com.aitutor.project.ImportedFile("pom.xml", "xml", "<project/>"),
+                new com.aitutor.project.ImportedFile(
+                        "src/Hello.java", "java", "class Hello {\n  void greet() {}\n}\n"));
+        var project = new com.aitutor.project.StudentProject(
+                java.util.UUID.randomUUID(),
+                "zip",
+                "demo",
+                com.aitutor.project.ProjectIndexer.index(files, 1),
+                files);
+        new MockLlmProvider(mapper, 20)
+                .stream("explain Hello", project, new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
+        events.addAll(parser.finish());
+
+        assertTrue(events.getFirst().text().contains("demo"));
+        assertTrue(events.stream().anyMatch(event -> "src/Hello.java".equals(event.file())));
+        assertTrue(events.stream().anyMatch(event -> event.code() != null && event.code().contains("class Hello")));
+        assertTrue(events.stream().anyMatch(event -> event.code() != null && event.code().contains("taught:")));
+        assertTrue(events.stream().anyMatch(event -> "highlight".equals(event.type())));
+        assertTrue(events.stream().anyMatch(event -> "ask_user".equals(event.type())));
+    }
 }

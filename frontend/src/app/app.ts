@@ -8,6 +8,8 @@ import { buildLessonZip, lessonFileName, loadLessonFont, saveBlob } from './less
 import { LessonClientService } from './lesson-client.service';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
+import { ImportedProject, toEditorFiles } from './project-import';
+import { ProjectPanel } from './project-panel';
 import { SavedLessonDetail } from './saved-lessons';
 import { SavedLessonsList } from './saved-lessons-list';
 import { toLessonFiles } from './saved-lessons.service';
@@ -16,7 +18,7 @@ import { TutorEvent } from './tutor-event';
 
 @Component({
   selector: 'app-root',
-  imports: [BoardPane, EditorPane, TerminalPane, SavedLessonsList],
+  imports: [BoardPane, EditorPane, TerminalPane, SavedLessonsList, ProjectPanel],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -52,6 +54,7 @@ export class App {
   protected readonly topic = signal(
     "I'm going to build a Java (Spring Boot) backend and an Angular frontend.",
   );
+  protected readonly projectId = signal('');
 
   constructor() {
     effect(() => {
@@ -95,7 +98,23 @@ export class App {
   protected teach(event: Event): void {
     event.preventDefault();
     this.savedEvents.set([]);
-    this.lessons.start(this.topic());
+    const projectId = this.projectId();
+    if (projectId) {
+      this.lessons.start(this.topic(), projectId);
+    } else {
+      this.lessons.start(this.topic());
+    }
+  }
+
+  protected useProject(project: ImportedProject): void {
+    this.projectId.set(project.id);
+    this.editor.restore(toEditorFiles(project));
+    this.editor.setEditable(false);
+  }
+
+  protected clearProject(): void {
+    this.projectId.set('');
+    this.editor.reset();
   }
 
   protected openSaved(detail: SavedLessonDetail): void {

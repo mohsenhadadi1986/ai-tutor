@@ -48,7 +48,10 @@ public record StoredLessonFile(String name, String language, String content, Str
     }
 
     public static String originOf(String origin) {
-        return "user".equals(origin) ? "user" : "tutor";
+        if ("user".equals(origin) || "project".equals(origin)) {
+            return origin;
+        }
+        return "tutor";
     }
 
     static String defaultName(String language) {

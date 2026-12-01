@@ -8,6 +8,8 @@ import java.util.concurrent.Executors;
 
 import com.aitutor.event.TutorEvent;
 import com.aitutor.llm.LlmProvider;
+import com.aitutor.project.ProjectStore;
+import com.aitutor.project.StudentProject;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,28 +26,35 @@ public class LessonService {
     private final SessionStore sessions;
     private final ObjectMapper mapper;
     private final LessonRecorder recorder;
+    private final ProjectStore projects;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
     LessonService(LlmProvider llm, SessionStore sessions, ObjectMapper mapper) {
-        this(llm, sessions, mapper, new LessonRecorder() {});
+        this(llm, sessions, mapper, new LessonRecorder() {}, null);
     }
 
     @Autowired
-    public LessonService(LlmProvider llm, SessionStore sessions, ObjectMapper mapper, LessonRecorder recorder) {
+    public LessonService(
+            LlmProvider llm, SessionStore sessions, ObjectMapper mapper, LessonRecorder recorder, ProjectStore projects) {
         this.llm = llm;
         this.sessions = sessions;
         this.mapper = mapper;
         this.recorder = recorder == null ? new LessonRecorder() {} : recorder;
+        this.projects = projects;
     }
 
     public SessionState start(WebSocketSession socket, String topic) {
+        return start(socket, topic, null);
+    }
+
+    public SessionState start(WebSocketSession socket, String topic, String projectId) {
         interrupt(socket.getId());
         String trimmed = topic == null ? "" : topic.trim();
         if (trimmed.isEmpty()) {
             send(socket, Map.of("type", "error", "message", "Topic is required."));
             return null;
         }
-        SessionState state = new SessionState(socket.getId(), trimmed);
+        SessionState state = new SessionState(socket.getId(), trimmed, loadProject(projectId));
         sessions.put(state);
         recorder.started(state);
         StreamCancel cancel = state.beginTurn();
@@ -117,12 +126,13 @@ public class LessonService {
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
         try {
             LlmProvider.ChunkConsumer chunks = chunk -> emit(socket, state, cancel, parser.push(chunk));
+            StudentProject project = state.project();
             if (snapshot != null && snapshot.hasReview()) {
-                llm.review(state.topic(), snapshot, cancel, chunks);
+                llm.review(state.topic(), snapshot, project, cancel, chunks);
             } else if (snapshot != null && snapshot.hasQuestion()) {
-                llm.followUp(state.topic(), snapshot, cancel, chunks);
+                llm.followUp(state.topic(), snapshot, project, cancel, chunks);
             } else {
-                llm.stream(state.topic(), cancel, chunks);
+                llm.stream(state.topic(), project, cancel, chunks);
             }
             emit(socket, state, cancel, parser.finish());
             if (!cancel.get()) {
@@ -157,6 +167,17 @@ public class LessonService {
             state.add(ack);
             recorder.event(state, ack);
             send(socket, Map.of("type", "event", "event", ack));
+        }
+    }
+
+    private StudentProject loadProject(String projectId) {
+        if (projects == null || projectId == null || projectId.isBlank()) {
+            return null;
+        }
+        try {
+            return projects.get(java.util.UUID.fromString(projectId.trim())).orElse(null);
+        } catch (IllegalArgumentException ex) {
+            return null;
         }
     }
 

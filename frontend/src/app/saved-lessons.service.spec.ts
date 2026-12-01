@@ -44,5 +44,7 @@ describe('SavedLessonsService', () => {
     ).toEqual([
       { path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)', origin: 'tutor' },
     ]);
+    expect(toLessonFiles([{ name: 'Hello.java', language: 'java', content: 'class Hello {}', origin: 'project' }])[0].origin)
+        .toBe('project');
   });
 });

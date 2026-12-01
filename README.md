@@ -16,6 +16,8 @@ The tutor speaks each `say` line and highlights the current word. With no `TTS_A
 
 Browser SpeechRecognition (Web Speech API) is used when the browser provides it. There is always a typed-question fallback. Cloud agents cannot test the microphone; use the typed field or unit-test mocks. Mic permission denied does not pause the lesson; interrupt happens when speech is detected or when you press Ask.
 
+**Use my project** (next to the topic) uploads a `.zip`, picks a folder, or fetches a public GitHub repo. The backend stores the files (Postgres, linked to the lesson), builds a compact index, and feeds relevant snippets to the tutor. Ignored paths include `node_modules`, `target`, `build`, `dist`, and `.git`. Imported files show up in **Files** (read-only until **Your turn**); the tutor can highlight and `editor_type` in them; **Check my code** and the lesson zip include them. Imported code is never executed on the server.
+
 The editor keeps every typed file for the session, with a tutor baseline per file so student edits stay separate. While the tutor is typing, the editor is locked (`Tutor is teaching`). **Your turn** pauses tutor typing and unlocks the editor. After `ask_user` (“now you try…”) or when the lesson is idle, the editor is already unlocked.
 
 **Check my code** sends `{ type: "review", files, diff vs tutor, lastRun }` over `/ws/lesson`. The backend asks the LLM to hint first, then type a fix (`editor_type` + `highlight`) and run again if the file is Python or JS. Running edited code that errors triggers the same review automatically. The mock provider does this deterministically (broken `two_sum` lookup or a failed run).

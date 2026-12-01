@@ -15,6 +15,7 @@ import java.util.Map;
 
 import com.aitutor.lesson.LessonSnapshot;
 import com.aitutor.lesson.StreamCancel;
+import com.aitutor.project.StudentProject;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -45,19 +46,39 @@ public final class OpenAiCompatibleLlmProvider implements LlmProvider {
 
     @Override
     public void stream(String topic, StreamCancel cancel, ChunkConsumer chunks) throws Exception {
-        post(TeacherPrompt.userMessage(topic), cancel, chunks);
+        stream(topic, null, cancel, chunks);
+    }
+
+    @Override
+    public void stream(String topic, StudentProject project, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        post(TeacherPrompt.userMessage(topic, project), cancel, chunks);
     }
 
     @Override
     public void followUp(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
             throws Exception {
-        post(TeacherPrompt.followUpMessage(topic, snapshot), cancel, chunks);
+        followUp(topic, snapshot, null, cancel, chunks);
+    }
+
+    @Override
+    public void followUp(
+            String topic, LessonSnapshot snapshot, StudentProject project, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        post(TeacherPrompt.followUpMessage(topic, snapshot, project), cancel, chunks);
     }
 
     @Override
     public void review(String topic, LessonSnapshot snapshot, StreamCancel cancel, ChunkConsumer chunks)
             throws Exception {
-        post(TeacherPrompt.reviewMessage(topic, snapshot), cancel, chunks);
+        review(topic, snapshot, null, cancel, chunks);
+    }
+
+    @Override
+    public void review(
+            String topic, LessonSnapshot snapshot, StudentProject project, StreamCancel cancel, ChunkConsumer chunks)
+            throws Exception {
+        post(TeacherPrompt.reviewMessage(topic, snapshot, project), cancel, chunks);
     }
 
     private void post(String user, StreamCancel cancel, ChunkConsumer chunks) throws Exception {

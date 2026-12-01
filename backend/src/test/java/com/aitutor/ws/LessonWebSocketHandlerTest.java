@@ -22,7 +22,19 @@ class LessonWebSocketHandlerTest {
         handler.handleTextMessage(
                 session, new TextMessage("{\"type\":\"start\",\"topic\":\"binary search\"}"));
 
-        verify(lessons).start(session, "binary search");
+        verify(lessons).start(session, "binary search", "");
+    }
+
+    @Test
+    void startLessonForwardsProjectId() throws Exception {
+        LessonService lessons = mock(LessonService.class);
+        WebSocketSession session = mock(WebSocketSession.class);
+        LessonWebSocketHandler handler = new LessonWebSocketHandler(lessons, new ObjectMapper());
+
+        handler.handleTextMessage(
+                session, new TextMessage("{\"type\":\"start\",\"topic\":\"my app\",\"projectId\":\"abc\"}"));
+
+        verify(lessons).start(session, "my app", "abc");
     }
 
     @Test
