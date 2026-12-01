@@ -6,7 +6,14 @@ import { ProjectService } from './project.service';
   selector: 'app-project-panel',
   template: `
     <div class="project">
-      <button type="button" class="toggle" (click)="toggle()" [disabled]="disabled()" [class.open]="open()">
+      <button
+        type="button"
+        class="toggle"
+        (click)="toggle()"
+        [disabled]="disabled()"
+        [class.open]="open()"
+        [attr.aria-expanded]="open()"
+      >
         Use my project
       </button>
       @if (summary()) {
@@ -68,6 +75,13 @@ import { ProjectService } from './project.service';
       color: #e7ecf3;
       background: transparent;
       box-shadow: inset 0 0 0 1px #3d4b60;
+    }
+    .toggle:focus-visible,
+    .clear:focus-visible,
+    .panel button:focus-visible,
+    .github input:focus-visible {
+      outline: 2px solid #f5c16c;
+      outline-offset: 2px;
     }
     .toggle.open {
       color: #1c1408;

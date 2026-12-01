@@ -1,6 +1,7 @@
-import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { AudioService } from './audio.service';
 import { BoardPane } from './board-pane';
+import { CodeRunnerService } from './code-runner.service';
 import { EditorPane } from './editor-pane';
 import { TerminalPane } from './terminal-pane';
 import { EditorService } from './editor.service';
@@ -13,8 +14,10 @@ import { ProjectPanel } from './project-panel';
 import { SavedLessonDetail } from './saved-lessons';
 import { SavedLessonsList } from './saved-lessons-list';
 import { toLessonFiles } from './saved-lessons.service';
+import { parseSpoken } from './spoken-format';
 import { SpeechService } from './speech.service';
 import { TutorEvent } from './tutor-event';
+import { turnStatus } from './turn-status';
 
 @Component({
   selector: 'app-root',
@@ -29,6 +32,7 @@ export class App {
   private readonly session = inject(LessonSessionService);
   private readonly speech = inject(SpeechService);
   private readonly audio = inject(AudioService);
+  private readonly runner = inject(CodeRunnerService);
   protected readonly playing = this.orchestrator.playing;
   protected readonly spoken = this.session.spoken;
   protected readonly waitingForUser = this.orchestrator.waitingForUser;
@@ -38,9 +42,21 @@ export class App {
   protected readonly rate = this.audio.rate;
   protected readonly rateLabel = computed(() => String(this.rate()));
   protected readonly ttsProvider = this.audio.provider;
+  protected readonly micTranscript = this.speech.transcript;
   protected readonly savedEvents = signal<TutorEvent[]>([]);
   protected readonly speakOnReplay = signal(true);
-  protected readonly editorShare = signal(70);
+  protected readonly editorShare = signal(78);
+  protected readonly turn = computed(() =>
+    turnStatus({
+      listening: this.speech.listening(),
+      speaking: this.audio.speaking(),
+      typing: this.editor.typing(),
+      playing: this.playing(),
+      sessionOpen: this.lessons.sessionOpen(),
+      waitingForUser: this.waitingForUser(),
+      pausedForStudent: this.orchestrator.pausedForStudent(),
+    }),
+  );
   private readonly talkLog = viewChild<ElementRef<HTMLElement>>('talkLog');
   protected readonly sessionOpen = this.lessons.sessionOpen;
   protected readonly listening = this.speech.listening;
@@ -129,6 +145,15 @@ export class App {
     this.orchestrator.restoreSaved(detail.events, toLessonFiles(detail.files));
   }
 
+  protected openAndReplay(detail: SavedLessonDetail): void {
+    this.openSaved(detail);
+    this.replay();
+  }
+
+  protected spokenParts(line: string) {
+    return parseSpoken(line);
+  }
+
   protected canReplay(): boolean {
     return this.savedEvents().length > 0 && !this.sessionOpen() && !this.playing();
   }
@@ -163,7 +188,7 @@ export class App {
       return 'Type or speak your answer…';
     }
     if (this.listening()) {
-      return this.speech.transcript() || 'Listening…';
+      return 'Listening…';
     }
     if (this.speech.supported) {
       return 'Ask a question, or press Mic';
@@ -181,17 +206,14 @@ export class App {
 
   protected submitQuestion(event: Event): void {
     event.preventDefault();
-    const text = this.question().trim();
-    if (!text) {
+    this.dispatchQuestion(this.question().trim());
+  }
+
+  protected stopMic(): void {
+    if (!this.listening()) {
       return;
     }
-    this.speech.abort();
-    if (this.waitingForUser()) {
-      this.lessons.answer(text);
-    } else {
-      this.lessons.ask(text);
-    }
-    this.question.set('');
+    this.speech.stop();
   }
 
   protected toggleMic(): void {
@@ -199,7 +221,7 @@ export class App {
       return;
     }
     if (this.listening()) {
-      this.speech.abort();
+      this.speech.stop();
       return;
     }
     this.audio.stop();
@@ -209,18 +231,72 @@ export class App {
           this.lessons.prepareAsk();
         }
       })
-      .then((text) => {
-        this.question.set(text);
-        if (this.waitingForUser()) {
-          this.lessons.answer(text);
-        } else {
-          this.lessons.ask(text);
-        }
-        this.question.set('');
-      })
+      .then((text) => this.dispatchQuestion(text))
       .catch(() => {
-        // aborted, no-speech, or unsupported — typed Ask still works
+        // aborted, no-speech, or unsupported — typed Send still works
       });
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && (this.playing() || this.sessionOpen() || this.listening())) {
+      event.preventDefault();
+      this.interrupt();
+      return;
+    }
+    if (!event.altKey || event.repeat) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 't') {
+      event.preventDefault();
+      if (!this.playing() && this.topic().trim()) {
+        this.teach(event);
+      }
+    } else if (key === 'i') {
+      event.preventDefault();
+      this.interrupt();
+    } else if (key === 'm') {
+      event.preventDefault();
+      this.toggleMic();
+    } else if (key === 'c') {
+      event.preventDefault();
+      this.checkCode();
+    } else if (key === 'r') {
+      event.preventDefault();
+      void this.runCode();
+    }
+  }
+
+  private dispatchQuestion(text: string): void {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      return;
+    }
+    this.speech.abort();
+    if (this.waitingForUser()) {
+      this.lessons.answer(trimmed);
+    } else {
+      this.lessons.ask(trimmed);
+    }
+    this.question.set('');
+  }
+
+  private checkCode(): void {
+    if (!this.lessons.canReview() || !this.orchestrator.studentCanEdit()) {
+      return;
+    }
+    this.lessons.review(this.orchestrator.waitingForUser() ? 'exercise' : 'check');
+  }
+
+  private async runCode(): Promise<void> {
+    if (this.editor.files().length === 0 || this.runner.running() || !this.orchestrator.studentCanEdit()) {
+      return;
+    }
+    const record = await this.runner.run();
+    if (record?.status === 'error' && this.lessons.canReview()) {
+      this.lessons.review('run_error');
+    }
   }
 
   protected async download(): Promise<void> {

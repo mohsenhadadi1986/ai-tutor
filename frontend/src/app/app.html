@@ -1,8 +1,13 @@
+<a class="skip" href="#composer">Skip to question</a>
 <main class="tutor">
   <header>
     <div class="heading">
       <p class="eyebrow">AI Tutor</p>
       <h1>{{ title() }}</h1>
+      <p class="turn" [attr.data-kind]="turn().kind" role="status" aria-live="polite">
+        <span class="turn-dot" aria-hidden="true"></span>
+        <span>{{ turn().label }}</span>
+      </p>
     </div>
     <form class="topic" (submit)="teach($event)">
       <label>
@@ -14,11 +19,22 @@
           (input)="topic.set($any($event.target).value)"
           placeholder="What do you want to learn?"
           [disabled]="playing()"
+          aria-keyshortcuts="Alt+T"
         />
       </label>
       <div class="actions">
-        <button type="submit" class="play" [disabled]="playing() || !topic().trim()">Teach</button>
-        <button type="button" class="stop" (click)="interrupt()" [disabled]="!playing()">Interrupt</button>
+        <button type="submit" class="play" [disabled]="playing() || !topic().trim()" aria-keyshortcuts="Alt+T">
+          Teach
+        </button>
+        <button
+          type="button"
+          class="stop"
+          (click)="interrupt()"
+          [disabled]="!playing()"
+          aria-keyshortcuts="Escape Alt+I"
+        >
+          Interrupt
+        </button>
         <button
           type="button"
           class="download"
@@ -64,20 +80,16 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
-  <app-saved-lessons (opened)="openSaved($event)" />
-  <form class="ask" (submit)="submitQuestion($event)">
-    <label>
-      <span class="sr">{{ waitingForUser() ? 'Answer the tutor' : 'Ask a question' }}</span>
-      <input
-        type="text"
-        name="question"
-        [value]="question()"
-        (input)="question.set($any($event.target).value)"
-        [placeholder]="askPlaceholder()"
-        [disabled]="!sessionOpen()"
-      />
-    </label>
-    <div class="actions">
+  <app-saved-lessons (opened)="openSaved($event)" (playRequested)="openAndReplay($event)" />
+  <form id="composer" class="ask composer" (submit)="submitQuestion($event)">
+    @if (listening()) {
+      <div class="recording" role="status" aria-live="polite">
+        <span class="pulse" aria-hidden="true"></span>
+        <p class="interim">{{ micTranscript() || 'Listening…' }}</p>
+        <button type="button" class="stop-rec" (click)="stopMic()" aria-label="Stop recording">Stop</button>
+      </div>
+    }
+    <div class="composer-row">
       <button
         type="button"
         class="mic"
@@ -85,12 +97,24 @@
         [disabled]="!canListen()"
         [class.listening]="listening()"
         [attr.aria-pressed]="listening()"
+        [attr.aria-label]="listening() ? 'Stop microphone' : 'Start microphone'"
+        aria-keyshortcuts="Alt+M"
       >
-        Mic
+        {{ listening() ? 'Stop' : 'Mic' }}
       </button>
-      <button type="submit" class="ask-btn" [disabled]="!canSubmitQuestion()">
-        {{ waitingForUser() ? 'Answer' : 'Ask' }}
-      </button>
+      <label>
+        <span class="sr">{{ waitingForUser() ? 'Answer the tutor' : 'Ask a question' }}</span>
+        <input
+          type="text"
+          name="question"
+          [value]="question()"
+          (input)="question.set($any($event.target).value)"
+          [placeholder]="askPlaceholder()"
+          [disabled]="!sessionOpen()"
+          aria-keyshortcuts="Enter"
+        />
+      </label>
+      <button type="submit" class="ask-btn send" [disabled]="!canSubmitQuestion()">Send</button>
     </div>
   </form>
   <div class="stage">
@@ -103,13 +127,27 @@
           } @else {
             @for (line of spoken(); track $index) {
               @if (liveLine($index)) {
-                <p class="say" aria-live="polite">
+                <p class="say live" aria-live="polite">
                   @for (word of words(); track $index) {
                     <span [class.current]="$index === currentWord()">{{ $index === 0 ? '' : ' ' }}{{ word.text }}</span>
                   }
                 </p>
               } @else {
-                <p>{{ line }}</p>
+                <div class="say" [class.history]="$index < spoken().length - 1">
+                  @for (part of spokenParts(line); track $index) {
+                    @switch (part.kind) {
+                      @case ('code') {
+                        <code>{{ part.text }}</code>
+                      }
+                      @case ('block') {
+                        <pre><code>{{ part.text }}</code></pre>
+                      }
+                      @default {
+                        <span>{{ part.text }}</span>
+                      }
+                    }
+                  }
+                </div>
               }
             }
           }

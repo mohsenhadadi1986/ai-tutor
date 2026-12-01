@@ -66,6 +66,13 @@ describe('EditorPane', () => {
     expect(text).toContain('notes.py');
     expect(text).toContain('Rename');
     expect(text).toContain('Delete');
+    const file = Array.from(
+      fixture.nativeElement.querySelectorAll('button.file') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('notes.py'));
+    expect(file?.title).toBe('notes.py');
+    expect(fixture.nativeElement.querySelector('button.tree-split')?.getAttribute('aria-label')).toBe(
+      'Resize files column',
+    );
 
     const add = fixture.nativeElement.querySelector('button.add') as HTMLButtonElement;
     add.click();

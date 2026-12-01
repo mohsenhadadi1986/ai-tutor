@@ -19,12 +19,17 @@ describe('App', () => {
   const prepareAsk = vi.fn();
   const speechListen = vi.fn();
   const speechAbort = vi.fn();
+  const speechStop = vi.fn();
   const audioStop = vi.fn();
   const replay = vi.fn();
   const restoreSaved = vi.fn();
   const listening = signal(false);
   const muted = signal(false);
   const sessionOpen = signal(true);
+  const playing = signal(false);
+  const speaking = signal(false);
+  const waitingForUser = signal(false);
+  const transcript = signal('');
 
   beforeEach(async () => {
     start.mockReset();
@@ -34,12 +39,17 @@ describe('App', () => {
     prepareAsk.mockReset();
     speechListen.mockReset();
     speechAbort.mockReset();
+    speechStop.mockReset();
     audioStop.mockReset();
     replay.mockReset();
     restoreSaved.mockReset();
     listening.set(false);
     muted.set(false);
     sessionOpen.set(true);
+    playing.set(false);
+    speaking.set(false);
+    waitingForUser.set(false);
+    transcript.set('');
     interrupt.mockImplementation(() => sessionOpen.set(false));
     speechListen.mockReturnValue(new Promise(() => undefined));
     replay.mockReturnValue(Promise.resolve());
@@ -49,9 +59,9 @@ describe('App', () => {
         {
           provide: OrchestratorService,
           useValue: {
-            playing: signal(false),
+            playing,
             transcript: signal(''),
-            waitingForUser: signal(false),
+            waitingForUser,
             pausedForStudent: signal(false),
             studentCanEdit: () => false,
             restoreSaved,
@@ -107,7 +117,7 @@ describe('App', () => {
         {
           provide: AudioService,
           useValue: {
-            speaking: signal(false),
+            speaking,
             muted,
             rate: signal(1),
             words: signal([]),
@@ -124,9 +134,10 @@ describe('App', () => {
           useValue: {
             supported: true,
             listening,
-            transcript: signal(''),
+            transcript,
             listen: speechListen,
             abort: speechAbort,
+            stop: speechStop,
           },
         },
         {
@@ -166,6 +177,8 @@ describe('App', () => {
     expect(compiled.querySelector('input')?.placeholder).toBe('What do you want to learn?');
     expect(compiled.textContent).toContain('My lessons');
     expect(compiled.textContent).toContain('Use my project');
+    expect(compiled.querySelector('.turn')?.textContent).toContain('Ready');
+    expect(compiled.querySelector('button.send')?.textContent).toContain('Send');
   });
 
   it('starts a backend lesson from the topic form', () => {
@@ -216,6 +229,47 @@ describe('App', () => {
     const askForm = fixture.nativeElement.querySelector('form.ask') as HTMLFormElement;
     askForm.dispatchEvent(new Event('submit'));
     expect(ask).toHaveBeenCalledWith('why this mapping?');
+  });
+
+  it('shows recording state with a pulse, transcript, and Stop', () => {
+    listening.set(true);
+    transcript.set('why this mapping?');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.recording')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.pulse')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('why this mapping?');
+    const stop = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.getAttribute('aria-label') === 'Stop recording');
+    expect(stop).toBeTruthy();
+    stop!.click();
+    expect(speechStop).toHaveBeenCalled();
+  });
+
+  it('shows tutor speaking and thinking on the turn indicator', () => {
+    const fixture = TestBed.createComponent(App);
+    playing.set(true);
+    speaking.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.turn')?.textContent).toContain('Tutor speaking');
+    speaking.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.turn')?.textContent).toContain('Thinking');
+    waitingForUser.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.turn')?.textContent).toContain('Your turn');
+  });
+
+  it('interrupts from Escape and starts the mic from Alt+M', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(interrupt).toHaveBeenCalled();
+    sessionOpen.set(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', altKey: true, bubbles: true }));
+    expect(audioStop).toHaveBeenCalled();
+    expect(speechListen).toHaveBeenCalled();
   });
 
   it('does not interrupt the lesson when the microphone is denied', async () => {

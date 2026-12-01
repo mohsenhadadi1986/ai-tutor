@@ -2,6 +2,7 @@ import { Component, effect, inject, output, signal } from '@angular/core';
 import { LessonClientService } from './lesson-client.service';
 import { SavedLessonDetail, SavedLessonSummary } from './saved-lessons';
 import { SavedLessonsService } from './saved-lessons.service';
+import { lessonTimeline } from './spoken-format';
 
 @Component({
   selector: 'app-saved-lessons',
@@ -27,15 +28,28 @@ import { SavedLessonsService } from './saved-lessons.service';
         } @else {
           <ul>
             @for (item of items(); track item.id) {
-              <li>
+              <li [class.active]="item.id === activeId()">
                 <button type="button" class="item" (click)="openLesson(item)">
                   <span class="topic">{{ item.topic }}</span>
                   <time>{{ when(item.createdAt) }}</time>
                 </button>
-                <button type="button" class="del" (click)="remove(item, $event)">Delete</button>
+                <div class="item-actions">
+                  <button type="button" class="replay" (click)="replayLesson(item, $event)">Replay</button>
+                  <button type="button" class="del" (click)="remove(item, $event)">Delete</button>
+                </div>
               </li>
             }
           </ul>
+        }
+        @if (timeline().length) {
+          <div class="timeline" aria-label="Lesson timeline">
+            <p class="tl-label">Timeline</p>
+            <ol>
+              @for (step of timeline(); track $index) {
+                <li>{{ step }}</li>
+              }
+            </ol>
+          </div>
         }
       }
     </section>
@@ -62,16 +76,22 @@ import { SavedLessonsService } from './saved-lessons.service';
       gap: 8px;
       border: 0;
       border-radius: 999px;
-      padding: 4px 10px;
+      padding: 6px 12px;
       font: inherit;
       font-size: 12px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #9aa6b8;
+      color: #d7e0ea;
       font-weight: 650;
-      background: transparent;
+      background: #1a2230;
+      box-shadow: inset 0 0 0 1px #3d4b60;
       cursor: pointer;
       text-align: left;
+    }
+    .toggle:focus-visible,
+    button:focus-visible {
+      outline: 2px solid #f5c16c;
+      outline-offset: 2px;
     }
     .count {
       letter-spacing: 0;
@@ -83,7 +103,8 @@ import { SavedLessonsService } from './saved-lessons.service';
       font-size: 11px;
     }
     .bar button:not(.toggle),
-    .del {
+    .del,
+    .replay {
       border: 0;
       border-radius: 999px;
       padding: 4px 10px;
@@ -102,16 +123,20 @@ import { SavedLessonsService } from './saved-lessons.service';
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 8.5rem;
+      max-height: 12rem;
       overflow: auto;
     }
     li {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
       min-width: 0;
     }
+    li.active .item {
+      box-shadow: inset 0 0 0 1px #f5c16c;
+    }
     .item {
-      flex: 1;
+      flex: 1 1 12rem;
       min-width: 0;
       display: flex;
       flex-direction: column;
@@ -128,23 +153,54 @@ import { SavedLessonsService } from './saved-lessons.service';
     }
     .topic {
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      white-space: normal;
       font-weight: 650;
     }
     time {
-      color: #9aa6b8;
+      color: #b7c2d3;
       font-size: 12px;
+    }
+    .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
     }
     .empty,
     .err {
       margin: 8px 0 0;
-      color: #9aa6b8;
+      color: #b7c2d3;
       font-size: 13px;
     }
     .err {
       color: #f0b4b4;
+    }
+    .timeline {
+      margin: 8px 0 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #1a2230;
+    }
+    .tl-label {
+      margin: 0 0 6px;
+      color: #b7c2d3;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 650;
+    }
+    .timeline ol {
+      margin: 0;
+      padding: 0 0 0 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 7rem;
+      overflow: auto;
+      color: #d7e0ea;
+      font-size: 13px;
+      line-height: 1.4;
     }
   `,
 })
@@ -152,9 +208,12 @@ export class SavedLessonsList {
   private readonly api = inject(SavedLessonsService);
   private readonly live = inject(LessonClientService);
   readonly opened = output<SavedLessonDetail>();
+  readonly playRequested = output<SavedLessonDetail>();
   readonly items = signal<SavedLessonSummary[]>([]);
   readonly error = signal('');
   readonly open = signal(false);
+  readonly activeId = signal('');
+  readonly timeline = signal<string[]>([]);
 
   constructor() {
     effect(() => {
@@ -179,7 +238,23 @@ export class SavedLessonsList {
 
   async openLesson(item: SavedLessonSummary): Promise<void> {
     try {
-      this.opened.emit(await this.api.get(item.id));
+      const detail = await this.api.get(item.id);
+      this.activeId.set(item.id);
+      this.timeline.set(lessonTimeline(detail.events));
+      this.opened.emit(detail);
+      this.error.set('');
+    } catch {
+      this.error.set('Could not open that lesson.');
+    }
+  }
+
+  async replayLesson(item: SavedLessonSummary, event: Event): Promise<void> {
+    event.stopPropagation();
+    try {
+      const detail = await this.api.get(item.id);
+      this.activeId.set(item.id);
+      this.timeline.set(lessonTimeline(detail.events));
+      this.playRequested.emit(detail);
       this.error.set('');
     } catch {
       this.error.set('Could not open that lesson.');
@@ -191,6 +266,10 @@ export class SavedLessonsList {
     try {
       await this.api.delete(item.id);
       this.items.update((items) => items.filter((row) => row.id !== item.id));
+      if (this.activeId() === item.id) {
+        this.activeId.set('');
+        this.timeline.set([]);
+      }
       this.error.set('');
     } catch {
       this.error.set('Could not delete that lesson.');

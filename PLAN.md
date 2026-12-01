@@ -105,7 +105,7 @@ Acceptance: lessons feel natural and highlights follow the speech.
 Acceptance: I choose one real service from my project, the tutor explains it as a lesson,
 then types one small change live in the editor.
 
-## Step 10: UI/UX polish (before deploy)
+## Step 10: UI/UX polish (before deploy) — done
 
 The classroom UI grew feature by feature. Before any deploy, walk the whole product as a student and tighten layout, hierarchy, and feedback. Do not add new teaching capabilities here.
 
@@ -130,6 +130,8 @@ Acceptance:
 - Turn state is visible at a glance; mic recording is obvious; the transcript stays readable while the tutor speaks.
 - Files, editor, board, and terminal stay usable together on a laptop and a phone-width viewport.
 - Keyboard and screen-reader paths cover Teach, Ask, Mic, Interrupt, Check my code, Run, and Replay.
+
+Done.
 
 ## Definition of done for every step
 - Builds pass for frontend and backend
