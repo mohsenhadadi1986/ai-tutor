@@ -133,6 +133,18 @@ Acceptance:
 
 Done.
 
+## Step 11: Production deployment (tutor.ai-eos.it)
+
+Ship the classroom to Mohsen's Hetzner VPS behind existing `edge-nginx`. Apps live under `/opt/apps/<app>`, run as `deploy`, join external network `edge`. Postgres must not join `edge`. Frontend is a production nginx static build that proxies `/api` and `/ws/lesson` so edge-nginx has one upstream (`ai-tutor-frontend`).
+
+- `docker-compose.prod.yml`: fixed container names, no host ports, `restart: unless-stopped`, memory limits for a 4 GB host, postgres on an internal network + named volume
+- `.env.production.example` listing every variable (no real secrets)
+- `scripts/deploy.sh`: git pull main, compose up --build, prune dangling images, health check, non-zero on failure
+- `.github/workflows/deploy.yml`: after CI on main succeeds (`workflow_run`) plus `workflow_dispatch`; official `ssh` only; secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`
+- `docs/DEPLOY.md`: one-time DNS, clone, `.env`, GitHub secrets, first manual deploy, rollback
+
+Acceptance: draft PR only. Do not merge, do not SSH to the VPS, do not create secrets.
+
 ## Definition of done for every step
 - Builds pass for frontend and backend
 - Tests added and passing

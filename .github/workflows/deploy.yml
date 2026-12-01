@@ -1,0 +1,71 @@
+# Deploy to the VPS after CI on main succeeds. Official actions only (checkout
+# is unused: the VPS pulls the commit). Third-party marketplace actions are not
+# allowed. Uses plain `ssh` and the same secret names as mohsenhadadi1986/deployment.
+
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ai-tutor
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    steps:
+      - name: SSH to VPS and run scripts/deploy.sh
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VPS_HOST:-}" ] || [ -z "${VPS_SSH_KEY:-}" ] || [ -z "${VPS_KNOWN_HOSTS:-}" ]; then
+            echo "ERROR: required secrets are missing (VPS_HOST, VPS_SSH_KEY, VPS_KNOWN_HOSTS)."
+            echo "Optional: VPS_USER (default deploy)."
+            exit 1
+          fi
+          vps_user="${VPS_USER:-deploy}"
+          if [ -z "${vps_user}" ]; then
+            vps_user=deploy
+          fi
+
+          key_file="$(mktemp)"
+          hosts_file="$(mktemp)"
+          cleanup() { rm -f "${key_file}" "${hosts_file}"; }
+          trap cleanup EXIT
+          umask 077
+          printf '%s\n' "${VPS_SSH_KEY}" > "${key_file}"
+          printf '%s\n' "${VPS_KNOWN_HOSTS}" > "${hosts_file}"
+          chmod 600 "${key_file}" "${hosts_file}"
+          unset VPS_SSH_KEY VPS_KNOWN_HOSTS
+
+          echo "Connecting to ${vps_user}@${VPS_HOST} (StrictHostKeyChecking=yes)"
+          ssh -i "${key_file}" \
+            -o UserKnownHostsFile="${hosts_file}" \
+            -o StrictHostKeyChecking=yes \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=40 \
+            "${vps_user}@${VPS_HOST}" \
+            'cd /opt/apps/ai-tutor && ./scripts/deploy.sh'
