@@ -1,7 +1,8 @@
 # docker compose up --build
 # Lesson player: http://localhost:4200
 # API: http://localhost:8080
-# Copy .env.example to .env to set a real LLM key. With no key, the mock lesson is used.
+# Copy .env.example to .env to set a real LLM/TTS key. With no LLM key, the mock lesson is used.
+# With no TTS_API_KEY, the browser Web Speech API is used.
 # OpenRouter needs LLM_BASE_URL=https://openrouter.ai/api/v1 (a key alone still hits OpenAI and 401s).
 services:
   frontend:
@@ -19,6 +20,11 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      TTS_API_KEY: ${TTS_API_KEY:-}
+      TTS_BASE_URL: ${TTS_BASE_URL:-https://api.openai.com/v1}
+      TTS_MODEL: ${TTS_MODEL:-tts-1}
+      TTS_VOICE: ${TTS_VOICE:-nova}
+      TTS_PROVIDER: ${TTS_PROVIDER:-auto}
       DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/aitutor}
       DB_USER: ${DB_USER:-aitutor}
       DB_PASSWORD: ${DB_PASSWORD:-aitutor}

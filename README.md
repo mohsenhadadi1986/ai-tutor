@@ -10,7 +10,9 @@ docker compose up --build
 
 Open http://localhost:4200, keep or edit **What do you want to learn?**, and press **Teach**. **Interrupt** stops the lesson. **Ask** (typed) or **Mic** interrupts mid-lesson: the frontend sends the question plus a snapshot (last event id, files, board, recent speech) over the same `/ws/lesson` socket. The backend cancels the current stream, answers in context, then continues the remaining plan. When the tutor emits `ask_user`, playback pauses until you type or speak an answer.
 
-Lessons are saved asynchronously to Postgres (topic, event stream, files, and student edits/reviews). **My lessons** lists them so you can reopen one (board, editor, and files come back; zip download still works) or delete it. The live `/ws/lesson` path does not wait on the database.
+Lessons are saved asynchronously to Postgres (topic, event stream, files, and student edits/reviews). **My lessons** lists them so you can reopen one (board, editor, and files come back; zip download still works) or delete it. **Replay** plays the saved events again; uncheck **Speak** to replay without voice. The live `/ws/lesson` path does not wait on the database.
+
+The tutor speaks each `say` line and highlights the current word. With no `TTS_API_KEY`, the browser Web Speech API is used (free; word sync uses `boundary` events). With a key, the backend proxies an OpenAI-compatible `POST /audio/speech` and the player syncs words to audio time. **Mute** and the speed control apply to both. **Interrupt** and **Mic** stop speech immediately.
 
 Browser SpeechRecognition (Web Speech API) is used when the browser provides it. There is always a typed-question fallback. Cloud agents cannot test the microphone; use the typed field or unit-test mocks. Mic permission denied does not pause the lesson; interrupt happens when speech is detected or when you press Ask.
 
@@ -36,11 +38,16 @@ Keys stay on the backend. Never put them in the frontend or commit them.
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible root (include `/v1`). The backend POSTs `{base}/chat/completions`. |
 | `LLM_MODEL` | `gpt-4o-mini` | Model id for that endpoint. |
 | `LLM_PROVIDER` | `auto` | `auto` uses the mock when there is no key, otherwise the OpenAI-compatible client. Set `mock` to force the sample lesson. |
+| `TTS_API_KEY` | empty | If unset, the frontend uses the browser Web Speech API. |
+| `TTS_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible root (include `/v1`). The backend POSTs `{base}/audio/speech`. This is often OpenAI even when chat uses OpenRouter. |
+| `TTS_MODEL` | `tts-1` | Speech model id. |
+| `TTS_VOICE` | `nova` | Voice id for that endpoint. |
+| `TTS_PROVIDER` | `auto` | `auto` uses server TTS when there is a key, otherwise browser fallback. Set `browser` or `none` to force the Web Speech API. |
 | `DB_URL` | `jdbc:postgresql://localhost:5432/aitutor` | JDBC URL. Compose uses `jdbc:postgresql://postgres:5432/aitutor`. |
 | `DB_USER` | `aitutor` | Postgres user. |
 | `DB_PASSWORD` | `aitutor` | Postgres password (local default only). |
 
-Copy `.env.example` to `.env` before `docker compose up`, or export the variables. On startup the backend logs `provider`, the **host** of `LLM_BASE_URL`, and `model`. It never logs the key.
+Copy `.env.example` to `.env` before `docker compose up`, or export the variables. On startup the backend logs LLM and TTS `provider`, the **host** of each base URL, and `model`. It never logs keys.
 
 If `LLM_API_KEY` is set but `LLM_BASE_URL` is not, the default is OpenAI (`https://api.openai.com/v1`). An OpenRouter key against that host returns **401**. Always set the matching base URL, including `/v1`.
 
@@ -56,6 +63,12 @@ export LLM_MODEL=anthropic/claude-sonnet-4
 export LLM_API_KEY=sk-...
 export LLM_BASE_URL=https://api.openai.com/v1
 export LLM_MODEL=gpt-4o-mini
+
+# Optional quality TTS (same key works on OpenAI). Omit TTS_API_KEY for free browser speech.
+export TTS_API_KEY=sk-...
+export TTS_BASE_URL=https://api.openai.com/v1
+export TTS_MODEL=tts-1
+export TTS_VOICE=nova
 ```
 
 ### Cursor-hosted API

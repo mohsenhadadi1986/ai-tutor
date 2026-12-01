@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { AudioService } from './audio.service';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
 import { LessonClientService } from './lesson-client.service';
@@ -17,7 +18,12 @@ describe('App', () => {
   const prepareAsk = vi.fn();
   const speechListen = vi.fn();
   const speechAbort = vi.fn();
+  const audioStop = vi.fn();
+  const replay = vi.fn();
+  const restoreSaved = vi.fn();
   const listening = signal(false);
+  const muted = signal(false);
+  const sessionOpen = signal(true);
 
   beforeEach(async () => {
     start.mockReset();
@@ -27,8 +33,15 @@ describe('App', () => {
     prepareAsk.mockReset();
     speechListen.mockReset();
     speechAbort.mockReset();
+    audioStop.mockReset();
+    replay.mockReset();
+    restoreSaved.mockReset();
     listening.set(false);
+    muted.set(false);
+    sessionOpen.set(true);
+    interrupt.mockImplementation(() => sessionOpen.set(false));
     speechListen.mockReturnValue(new Promise(() => undefined));
+    replay.mockReturnValue(Promise.resolve());
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -40,6 +53,8 @@ describe('App', () => {
             waitingForUser: signal(false),
             pausedForStudent: signal(false),
             studentCanEdit: () => false,
+            restoreSaved,
+            replay,
           },
         },
         {
@@ -55,7 +70,7 @@ describe('App', () => {
             canReview: () => false,
             error: signal(''),
             title: signal('Lesson'),
-            sessionOpen: signal(true),
+            sessionOpen,
             rememberLesson: vi.fn(),
           },
         },
@@ -83,6 +98,21 @@ describe('App', () => {
             run: vi.fn(),
             cancel: vi.fn(),
             reset: vi.fn(),
+          },
+        },
+        {
+          provide: AudioService,
+          useValue: {
+            speaking: signal(false),
+            muted,
+            rate: signal(1),
+            words: signal([]),
+            currentWord: signal(-1),
+            provider: signal('browser'),
+            setMuted: (value: boolean) => muted.set(value),
+            setRate: vi.fn(),
+            stop: audioStop,
+            speak: vi.fn(),
           },
         },
         {
@@ -190,6 +220,67 @@ describe('App', () => {
     await fixture.whenStable();
     expect(prepareAsk).not.toHaveBeenCalled();
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('stops tutor speech as soon as Mic is pressed', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const mic = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Mic');
+    mic!.click();
+    expect(audioStop).toHaveBeenCalled();
+  });
+
+  it('toggles mute and keeps replay disabled until a saved lesson is opened', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const mute = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Mute');
+    const replayBtn = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Replay');
+    expect(mute).toBeTruthy();
+    expect(replayBtn?.disabled).toBe(true);
+    const speed = fixture.nativeElement.querySelector('select[aria-label="Speech speed"]') as HTMLSelectElement;
+    expect(speed.value).toBe('1');
+    mute!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Unmute');
+  });
+
+  it('replays a saved lesson without speech when Speak is off', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const app = fixture.componentInstance as unknown as {
+      openSaved: (detail: {
+        id: string;
+        topic: string;
+        createdAt: string;
+        events: Array<{ id: string; type: string; text: string }>;
+        files: unknown[];
+        progress: unknown[];
+      }) => void;
+      speakOnReplay: { set: (value: boolean) => void };
+    };
+    app.openSaved({
+      id: '1',
+      topic: 'binary search',
+      createdAt: '2026-01-01T00:00:00Z',
+      events: [{ id: 's1', type: 'say', text: 'Hello' }],
+      files: [],
+      progress: [],
+    });
+    app.speakOnReplay.set(false);
+    fixture.detectChanges();
+    expect(restoreSaved).toHaveBeenCalled();
+    const replayBtn = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Replay');
+    expect(replayBtn?.disabled).toBe(false);
+    replayBtn!.click();
+    expect(replay).toHaveBeenCalledWith([{ id: 's1', type: 'say', text: 'Hello' }], { speak: false });
   });
 
   it('interrupts when speech starts, then sends the transcript', async () => {

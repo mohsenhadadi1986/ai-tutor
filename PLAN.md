@@ -105,6 +105,32 @@ Acceptance: lessons feel natural and highlights follow the speech.
 Acceptance: I choose one real service from my project, the tutor explains it as a lesson,
 then types one small change live in the editor.
 
+## Step 10: UI/UX polish (before deploy)
+
+The classroom UI grew feature by feature. Before any deploy, walk the whole product as a student and tighten layout, hierarchy, and feedback. Do not add new teaching capabilities here.
+
+Problems seen so far:
+- The editor was too short, then the files column too wide with truncated names, so the code being taught is hard to scan.
+- The spoken transcript is a flat log: long lines, little structure, and no sense of which word is live.
+- Turn-taking is unclear: tutor typing vs student edit vs ask_user vs mic listening all compete without a single status.
+- Mic state is a color change on a small button; Interrupt, Ask, and answering ask_user feel like three different products.
+- Whiteboard and terminal share space poorly with the editor; reopening My lessons dumps state with no timeline.
+
+Proposed approach:
+- One persistent turn indicator (Tutor speaking / Your turn / Listening / Paused) tied to real state, not ad-hoc button labels.
+- A unified input bar: type and mic together, with recording state, interrupt, and ask_user answers in the same control.
+- Lesson chrome: readable transcript (current line + history), My lessons reopen/replay with a simple timeline, editor/files as the primary work surface, whiteboard and terminal as supporting panes.
+- Keyboard shortcuts (Teach, Interrupt, Mic, Check, Run) and accessibility (focus order, labels, live regions, contrast).
+- Responsive: desktop two-column classroom; narrow screens stack without hiding files, board, or terminal.
+
+Scope of the polish: My lessons list and reopen/replay; typed Ask; Mic, interrupt, and ask_user answers; editor and files; whiteboard; terminal. No event-contract changes.
+
+Acceptance:
+- A new student can start, interrupt, ask, answer, edit, run, and reopen a lesson without hunting for controls.
+- Turn state is visible at a glance; mic recording is obvious; the transcript stays readable while the tutor speaks.
+- Files, editor, board, and terminal stay usable together on a laptop and a phone-width viewport.
+- Keyboard and screen-reader paths cover Teach, Ask, Mic, Interrupt, Check my code, Run, and Replay.
+
 ## Definition of done for every step
 - Builds pass for frontend and backend
 - Tests added and passing

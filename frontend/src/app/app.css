@@ -41,7 +41,7 @@ header {
   min-width: min(12rem, 100%);
 }
 
-.topic input {
+.topic input[name="topic"] {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -54,7 +54,7 @@ header {
   box-shadow: inset 0 0 0 1px #3d4b60;
 }
 
-.topic input:disabled {
+.topic input[name="topic"]:disabled {
   opacity: 0.6;
 }
 
@@ -89,8 +89,11 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.actions {
+.actions,
+.voice {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   flex: 0 0 auto;
 }
@@ -121,10 +124,45 @@ button:disabled {
   box-shadow: inset 0 0 0 1px #3d4b60;
 }
 
-.download {
+.download,
+.mute,
+.replay {
   background: transparent;
   color: #e7ecf3;
   box-shadow: inset 0 0 0 1px #3d4b60;
+}
+
+.mute.on {
+  background: #3d4b60;
+}
+
+.speed select {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 650;
+  color: #e7ecf3;
+  background: #1a2230;
+  box-shadow: inset 0 0 0 1px #3d4b60;
+}
+
+.speak-replay {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c5d0de;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.speak-replay input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: #f5c16c;
+  flex: 0 0 auto;
 }
 
 .ask {
@@ -218,6 +256,13 @@ button:disabled {
   color: #c5d0de;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.talk .log .current {
+  background: rgba(245, 193, 108, 0.35);
+  color: #f5c16c;
+  border-radius: 3px;
+  padding: 0 2px;
 }
 
 .talk .log p:last-child {

@@ -359,6 +359,42 @@ describe('OrchestratorService', () => {
     service.endLive();
   });
 
+  it('replays a saved lesson without runs and can skip speech', async () => {
+    const done = service.replay(
+      [
+        say('1', 'one'),
+        { id: 'r', type: 'run', file: 'main.py' },
+        { id: 'q', type: 'ask_user', text: 'What next?' },
+        say('2', 'two'),
+      ],
+      { speak: false },
+    );
+    await done;
+    expect(said).toEqual([]);
+    expect(runner.run).not.toHaveBeenCalled();
+    expect(service.waitingForUser()).toBe(false);
+    expect(service.playing()).toBe(false);
+    expect(TestBed.inject(LessonSessionService).spoken()).toEqual(['one', 'What next?', 'two']);
+  });
+
+  it('replays with speech and does not wait on ask_user', async () => {
+    const done = service.replay(
+      [say('1', 'one'), { id: 'q', type: 'ask_user', text: 'Ready?' }, say('2', 'two')],
+      { speak: true },
+    );
+    expect(said).toEqual(['one']);
+    speech[0].resolve();
+    await flush();
+    expect(said).toEqual(['one', 'Ready?']);
+    expect(service.waitingForUser()).toBe(false);
+    speech[1].resolve();
+    await flush();
+    expect(said).toEqual(['one', 'Ready?', 'two']);
+    speech[2].resolve();
+    await done;
+    expect(service.playing()).toBe(false);
+  });
+
   it('restores a saved lesson without speaking or running', () => {
     service.restoreSaved(
       [
