@@ -50,4 +50,15 @@ describe('SpeechService', () => {
     expect(speech.supported).toBe(false);
     await expect(speech.listen()).rejects.toThrow(/not available/);
   });
+
+  it('commits the interim transcript when stop is pressed', async () => {
+    const rec = new FakeRecognizer();
+    const speech = new SpeechService(() => rec);
+    const heard = speech.listen();
+    rec.speak('why this mapping?', false);
+    expect(speech.transcript()).toBe('why this mapping?');
+    speech.stop();
+    await expect(heard).resolves.toBe('why this mapping?');
+    expect(speech.listening()).toBe(false);
+  });
 });

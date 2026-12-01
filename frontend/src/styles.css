@@ -5,12 +5,18 @@ body {
   height: 100%;
   margin: 0;
   background: #0f1419;
+  color: #e7ecf3;
   font-family: "Segoe UI", sans-serif;
 }
 
 app-root {
   display: block;
   height: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid #f5c16c;
+  outline-offset: 2px;
 }
 
 .tutor-line-highlight {

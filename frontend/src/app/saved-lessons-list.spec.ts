@@ -59,8 +59,27 @@ describe('SavedLessonsList', () => {
     const open = fixture.nativeElement.querySelector('button.item') as HTMLButtonElement;
     open.click();
     await fixture.whenStable();
+    fixture.detectChanges();
     expect(get).toHaveBeenCalledWith('1');
     expect(opened).toHaveLength(1);
+    expect(fixture.nativeElement.textContent).toContain('Timeline');
+    expect(fixture.nativeElement.textContent).toContain('Hello');
+  });
+
+  it('replays a lesson from the list', async () => {
+    const fixture = TestBed.createComponent(SavedLessonsList);
+    const replayed: unknown[] = [];
+    fixture.componentInstance.playRequested.subscribe((detail) => replayed.push(detail));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button.toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const replay = fixture.nativeElement.querySelector('button.replay') as HTMLButtonElement;
+    replay.click();
+    await fixture.whenStable();
+    expect(get).toHaveBeenCalledWith('1');
+    expect(replayed).toHaveLength(1);
   });
 
   it('deletes a lesson from the list', async () => {

@@ -96,7 +96,12 @@ export class SpeechService {
   }
 
   stop(): void {
-    this.rec?.stop();
+    const text = this.transcript().trim();
+    if (text) {
+      this.succeed(text);
+      return;
+    }
+    this.abort();
   }
 
   abort(): void {

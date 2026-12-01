@@ -8,7 +8,7 @@ import { OrchestratorService } from './orchestrator.service';
 @Component({
   selector: 'app-editor',
   template: `
-    <section class="wrap with-tree">
+    <section class="wrap with-tree" [style.grid-template-columns]="treeColumns()">
       <nav class="tree" aria-label="Lesson files">
         <div class="tree-bar">
           <p class="label">Files</p>
@@ -49,6 +49,8 @@ import { OrchestratorService } from './orchestrator.service';
                   [class.active]="item.path === activePath()"
                   [class.edited]="isEdited(item.path)"
                   (click)="select(item.path)"
+                  [title]="item.path"
+                  [attr.aria-current]="item.path === activePath() ? 'true' : null"
                 >
                   <span class="name">{{ fileName(item.path) }}{{ isEdited(item.path) ? ' •' : '' }}</span>
                   @if (dirOf(item.path)) {
@@ -70,6 +72,12 @@ import { OrchestratorService } from './orchestrator.service';
           }
         </div>
       </nav>
+      <button
+        type="button"
+        class="tree-split"
+        (pointerdown)="startTreeSplit($event)"
+        aria-label="Resize files column"
+      ></button>
       <div class="editor">
         <div class="bar">
           <p class="label">{{ file() || 'Editor' }}</p>
@@ -82,6 +90,7 @@ import { OrchestratorService } from './orchestrator.service';
             class="check"
             (click)="check()"
             [disabled]="!canCheck()"
+            aria-keyshortcuts="Alt+C"
           >
             Check my code
           </button>
@@ -90,6 +99,7 @@ import { OrchestratorService } from './orchestrator.service';
             class="run"
             (click)="run()"
             [disabled]="!canRun()"
+            aria-keyshortcuts="Alt+R"
           >
             Run
           </button>
@@ -108,7 +118,7 @@ import { OrchestratorService } from './orchestrator.service';
       height: 100%;
       min-height: 0;
       display: grid;
-      grid-template-columns: minmax(11rem, 13.5rem) minmax(0, 1fr);
+      grid-template-columns: 9rem 6px minmax(0, 1fr);
       gap: 8px;
     }
     .tree,
@@ -194,18 +204,35 @@ import { OrchestratorService } from './orchestrator.service';
     .name {
       font-size: 13px;
       font-weight: 650;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
       max-width: 100%;
     }
     .dir {
       font-size: 11px;
       opacity: 0.75;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
       max-width: 100%;
+    }
+    .tree-split {
+      width: 6px;
+      min-width: 6px;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      cursor: ew-resize;
+      background: #3d4b60;
+      touch-action: none;
+      box-shadow: none;
+      color: transparent;
+    }
+    .tree-split:hover,
+    .tree-split:focus-visible {
+      background: #f5c16c;
     }
     .name-input {
       box-sizing: border-box;
@@ -283,20 +310,26 @@ import { OrchestratorService } from './orchestrator.service';
     }
     @media (max-width: 860px) {
       .wrap {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: 1fr !important;
+        grid-template-rows: auto minmax(16rem, 1fr);
+      }
+      .tree-split {
+        display: none;
       }
       .tabs {
         flex-direction: row;
-        overflow-x: auto;
+        flex-wrap: wrap;
+        overflow: visible;
         flex: 0 0 auto;
       }
       .file {
-        min-width: 9rem;
+        min-width: 0;
         width: auto;
+        max-width: 100%;
       }
       .row {
-        min-width: 11rem;
+        min-width: 0;
+        max-width: 100%;
       }
     }
   `,
@@ -311,6 +344,7 @@ export class EditorPane {
   protected readonly file = this.editor.file;
   protected readonly files = this.editor.files;
   protected readonly activePath = this.editor.activePath;
+  protected readonly filesWidth = signal(144);
   protected readonly creating = signal(false);
   protected readonly draft = signal('');
   protected readonly renaming = signal('');
@@ -383,6 +417,29 @@ export class EditorPane {
 
   protected isUserCreated(path: string): boolean {
     return isUserFile(this.files().find((item) => item.path === path));
+  }
+
+  protected treeColumns(): string {
+    return `${this.filesWidth()}px 6px minmax(0, 1fr)`;
+  }
+
+  protected startTreeSplit(event: PointerEvent): void {
+    event.preventDefault();
+    const wrap = (event.currentTarget as HTMLElement).parentElement;
+    if (!wrap) {
+      return;
+    }
+    const onMove = (move: PointerEvent) => {
+      const rect = wrap.getBoundingClientRect();
+      const width = Math.round(move.clientX - rect.left);
+      this.filesWidth.set(Math.min(280, Math.max(112, width)));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
   }
 
   protected select(path: string): void {
