@@ -38,4 +38,12 @@ class StoredLessonFileTest {
         StoredLessonFile file = StoredLessonFile.fromSnap(snap);
         assertEquals("user", file.origin());
     }
+
+    @Test
+    void keepsProjectOrigin() {
+        LessonSnapshot.FileSnap snap =
+                new LessonSnapshot.FileSnap("src/Hello.java", "java", "class Hello {}", "class Hello {}", "", "project");
+        assertEquals("project", StoredLessonFile.fromSnap(snap).origin());
+        assertEquals("project", StoredLessonFile.originOf("project"));
+    }
 }

@@ -15,6 +15,10 @@ import java.util.concurrent.TimeUnit;
 
 import com.aitutor.llm.LlmProvider;
 import com.aitutor.llm.MockLlmProvider;
+import com.aitutor.project.ImportedFile;
+import com.aitutor.project.ProjectIndexer;
+import com.aitutor.project.ProjectStore;
+import com.aitutor.project.StudentProject;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -149,6 +153,25 @@ class LessonServiceTest {
         assertTrue(socket.eventIds().contains("review-code"));
         assertTrue(socket.eventIds().contains("review-run"));
         assertTrue(socket.eventTypes().contains("highlight"));
+    }
+
+    @Test
+    void projectLessonOpensTheImportedFile() throws Exception {
+        var files = List.of(new ImportedFile("src/Hello.java", "java", "class Hello {\n  void greet() {}\n}\n"));
+        var project = new StudentProject(
+                java.util.UUID.randomUUID(), "zip", "demo", ProjectIndexer.index(files, 0), files);
+        ProjectStore store = mock(ProjectStore.class);
+        when(store.get(project.id())).thenReturn(java.util.Optional.of(project));
+        RecordingSocket socket = RecordingSocket.open("s7");
+        LessonService service =
+                new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper, new LessonRecorder() {}, store);
+
+        service.start(socket.session, "explain Hello", project.id().toString());
+        socket.awaitAskUserCount(1, 5);
+        assertTrue(socket.files().contains("src/Hello.java"));
+        assertTrue(socket.eventTexts().stream().anyMatch(text -> text.contains("demo")));
+        service.answer(socket.session, "ok");
+        socket.awaitTerminal(5);
     }
 
     @Test

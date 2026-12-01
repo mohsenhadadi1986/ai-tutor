@@ -1,4 +1,11 @@
-export type FileOrigin = 'tutor' | 'user';
+export type FileOrigin = 'tutor' | 'user' | 'project';
+
+export function originOf(origin?: string): FileOrigin {
+  if (origin === 'user' || origin === 'project') {
+    return origin;
+  }
+  return 'tutor';
+}
 
 export interface LessonFile {
   path: string;
@@ -165,7 +172,7 @@ export function reviewFiles(files: readonly LessonFile[]): FileReviewSnap[] {
       content: file.content,
       tutorContent,
       diff: fileDiff(tutorContent, file.content),
-      origin: file.origin === 'user' ? 'user' : 'tutor',
+      origin: originOf(file.origin),
     };
   });
 }
@@ -184,6 +191,6 @@ export function persistFilesPayload(files: readonly LessonFile[]): Array<{
     language: file.language,
     content: file.content ?? '',
     tutorContent: file.tutorContent ?? file.content ?? '',
-    origin: file.origin === 'user' ? 'user' : 'tutor',
+    origin: originOf(file.origin),
   }));
 }

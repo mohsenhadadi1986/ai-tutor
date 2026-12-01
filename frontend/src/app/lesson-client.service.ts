@@ -46,12 +46,13 @@ export class LessonClientService {
     }
   }
 
-  start(topic: string): void {
+  start(topic: string, projectId?: string): void {
     const trimmed = topic.trim();
     if (!trimmed) {
       this.error.set('Enter a topic to learn.');
       return;
     }
+    const kept = this.editor.files().filter((file) => file.origin === 'project');
     this.interrupt();
     this.error.set('');
     this.title.set(trimmed);
@@ -59,10 +60,18 @@ export class LessonClientService {
     this.live = true;
     this.sessionOpen.set(true);
     this.orchestrator.beginLive();
+    if (kept.length) {
+      this.editor.restore(kept);
+      this.editor.setEditable(false);
+    }
     const socket = this.openSocket();
     this.socket = socket;
     socket.onopen = () => {
-      socket.send(JSON.stringify({ type: 'start', topic: trimmed }));
+      const payload: Record<string, unknown> = { type: 'start', topic: trimmed };
+      if (projectId) {
+        payload['projectId'] = projectId;
+      }
+      socket.send(JSON.stringify(payload));
     };
     socket.onmessage = (event) => this.handleMessage(String(event.data));
     socket.onerror = () => {

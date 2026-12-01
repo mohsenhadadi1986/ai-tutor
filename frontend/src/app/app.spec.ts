@@ -7,6 +7,7 @@ import { EditorService } from './editor.service';
 import { LessonClientService } from './lesson-client.service';
 import { OrchestratorService } from './orchestrator.service';
 import { SavedLessonsService } from './saved-lessons.service';
+import { ProjectService } from './project.service';
 import { SpeechService } from './speech.service';
 import { TerminalService } from './terminal.service';
 
@@ -88,6 +89,9 @@ describe('App', () => {
             createFile: vi.fn(),
             renameFile: vi.fn(),
             removeFile: vi.fn(),
+            restore: vi.fn(),
+            reset: vi.fn(),
+            setEditable: vi.fn(),
           },
         },
         {
@@ -134,6 +138,10 @@ describe('App', () => {
           },
         },
         {
+          provide: ProjectService,
+          useValue: { importZip: vi.fn(), importFolder: vi.fn(), importGithub: vi.fn() },
+        },
+        {
           provide: TerminalService,
           useValue: {
             text: signal(''),
@@ -157,6 +165,7 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Lesson');
     expect(compiled.querySelector('input')?.placeholder).toBe('What do you want to learn?');
     expect(compiled.textContent).toContain('My lessons');
+    expect(compiled.textContent).toContain('Use my project');
   });
 
   it('starts a backend lesson from the topic form', () => {

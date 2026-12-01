@@ -69,4 +69,24 @@ class TeacherPromptTest {
         assertTrue(user.contains("Tutor version"));
         assertTrue(user.toLowerCase().contains("hint first"));
     }
+
+    @Test
+    void projectPromptIncludesIndexAndSelectedSnippets() {
+        var files = java.util.List.of(
+                new com.aitutor.project.ImportedFile("pom.xml", "xml", "<project/>"),
+                new com.aitutor.project.ImportedFile(
+                        "src/Hello.java", "java", "class Hello { void greet() {} }"));
+        var project = new com.aitutor.project.StudentProject(
+                java.util.UUID.randomUUID(),
+                "zip",
+                "demo",
+                com.aitutor.project.ProjectIndexer.index(files, 0),
+                files);
+        String user = TeacherPrompt.userMessage("teach GreetingController from my code", project);
+        assertTrue(user.contains("demo"));
+        assertTrue(user.contains("pom.xml"));
+        assertTrue(user.contains("src/Hello.java"));
+        assertTrue(user.toLowerCase().contains("relevant snippets"));
+        assertTrue(TeacherPrompt.SYSTEM.toLowerCase().contains("imported a project"));
+    }
 }

@@ -29,7 +29,22 @@ public class AsyncLessonRecorder implements LessonRecorder {
 
     @Override
     public void started(SessionState state) {
-        writer.execute(() -> run("start", () -> store.create(state.persistedId(), state.topic())));
+        writer.execute(() -> run("start", () -> {
+            var project = state.project();
+            store.create(state.persistedId(), state.topic(), project == null ? null : project.id());
+            if (project != null && project.files() != null && !project.files().isEmpty()) {
+                store.replaceFiles(
+                        state.persistedId(),
+                        project.files().stream()
+                                .map(file -> new StoredLessonFile(
+                                        file.path(),
+                                        file.language(),
+                                        file.content(),
+                                        file.content(),
+                                        "project"))
+                                .toList());
+            }
+        }));
     }
 
     @Override

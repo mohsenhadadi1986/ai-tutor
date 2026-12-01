@@ -5,6 +5,8 @@ import java.util.List;
 
 import com.aitutor.event.TutorEvent;
 import com.aitutor.lesson.LessonSnapshot;
+import com.aitutor.project.ImportedFile;
+import com.aitutor.project.StudentProject;
 
 /** Deterministic Java + Angular sample used when no LLM key is configured. */
 public final class MockLesson {
@@ -12,7 +14,11 @@ public final class MockLesson {
     private MockLesson() {}
 
     public static List<TutorEvent> remaining(String topic, String lastEventId) {
-        List<TutorEvent> all = projectLesson(topic);
+        return remaining(topic, lastEventId, null);
+    }
+
+    public static List<TutorEvent> remaining(String topic, String lastEventId, StudentProject project) {
+        List<TutorEvent> all = projectLesson(topic, project);
         if (lastEventId == null || lastEventId.isBlank()) {
             return all;
         }
@@ -25,6 +31,10 @@ public final class MockLesson {
     }
 
     public static List<TutorEvent> answerQuestion(String topic, LessonSnapshot snapshot) {
+        return answerQuestion(topic, snapshot, null);
+    }
+
+    public static List<TutorEvent> answerQuestion(String topic, LessonSnapshot snapshot, StudentProject project) {
         String question = snapshot == null || snapshot.question() == null ? "" : snapshot.question().strip();
         String at = snapshot == null || snapshot.lastEventId() == null || snapshot.lastEventId().isBlank()
                 ? "the start"
@@ -50,11 +60,15 @@ public final class MockLesson {
                 null,
                 null,
                 null));
-        events.addAll(remaining(topic, snapshot == null ? "" : snapshot.lastEventId()));
+        events.addAll(remaining(topic, snapshot == null ? "" : snapshot.lastEventId(), project));
         return List.copyOf(events);
     }
 
     public static List<TutorEvent> reviewCode(String topic, LessonSnapshot snapshot) {
+        return reviewCode(topic, snapshot, null);
+    }
+
+    public static List<TutorEvent> reviewCode(String topic, LessonSnapshot snapshot, StudentProject project) {
         LessonSnapshot.FileSnap python = pythonFile(snapshot);
         LessonSnapshot.LastRun lastRun = snapshot == null ? null : snapshot.lastRun();
         boolean runFailed = lastRun != null && lastRun.failed();
@@ -64,6 +78,9 @@ public final class MockLesson {
         boolean looksWorking = student.contains("if need in seen") && student.contains("seen[num]");
         boolean changed = python != null && python.changed();
 
+        if (python == null) {
+            return reviewImported(snapshot, project);
+        }
         if (!changed && !runFailed && looksWorking) {
             return List.of(say(
                     "review-ok",
@@ -136,14 +153,7 @@ public final class MockLesson {
                 return file;
             }
         }
-        if (!snapshot.files().isEmpty() && snapshot.activePath() != null) {
-            for (LessonSnapshot.FileSnap file : snapshot.files()) {
-                if (snapshot.activePath().equals(file.path())) {
-                    return file;
-                }
-            }
-        }
-        return snapshot.files().isEmpty() ? null : snapshot.files().getFirst();
+        return null;
     }
 
     private static TutorEvent code(String id, String python) {
@@ -160,6 +170,258 @@ public final class MockLesson {
     }
 
     public static List<TutorEvent> projectLesson(String topic) {
+        return projectLesson(topic, null);
+    }
+
+    public static List<TutorEvent> projectLesson(String topic, StudentProject project) {
+        if (project != null && project.present()) {
+            return importedProjectLesson(topic, project);
+        }
+        return sampleStackLesson(topic);
+    }
+
+    private static List<TutorEvent> importedProjectLesson(String topic, StudentProject project) {
+        String asked = topic == null || topic.isBlank() ? "this project" : topic.strip();
+        ImportedFile focus = focusFile(project);
+        String path = focus.path();
+        String language = focus.language() == null || focus.language().isBlank() ? "plaintext" : focus.language();
+        String original = focus.content() == null ? "" : focus.content();
+        String comment = commentFor(language, asked);
+        String edited = comment + original;
+        String langs = project.index() == null || project.index().languages().isEmpty()
+                ? language
+                : String.join(", ", project.index().languages());
+        int n = project.index() == null ? project.files().size() : project.index().fileCount();
+        return List.of(
+                say(
+                        "plan",
+                        "You imported "
+                                + project.label()
+                                + " ("
+                                + n
+                                + " files, "
+                                + langs
+                                + "). We will walk "
+                                + path
+                                + ", then I will type one small change."),
+                new TutorEvent(
+                        "plan-board",
+                        "board_write",
+                        true,
+                        null,
+                        "text",
+                        "Your project: " + clip(project.label(), 28),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "box-src",
+                        "board_write",
+                        true,
+                        null,
+                        "box",
+                        clip(path, 36),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "arch",
+                        "say",
+                        true,
+                        "Here is "
+                                + path
+                                + " from your repo. I will highlight the type, then add a one-line comment.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                new TutorEvent(
+                        "src-code",
+                        "editor_type",
+                        true,
+                        null,
+                        null,
+                        null,
+                        language,
+                        original,
+                        "auto",
+                        null,
+                        path),
+                new TutorEvent(
+                        "src-mark",
+                        "highlight",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(1, 2),
+                        null),
+                say("edit-intro", "A small change: a comment that names this lesson. Watch the first line."),
+                new TutorEvent(
+                        "src-edit",
+                        "editor_type",
+                        true,
+                        null,
+                        null,
+                        null,
+                        language,
+                        edited,
+                        "auto",
+                        null,
+                        path),
+                new TutorEvent(
+                        "src-edit-mark",
+                        "highlight",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(1),
+                        null),
+                new TutorEvent(
+                        "check",
+                        "ask_user",
+                        null,
+                        "Now you try: edit "
+                                + path
+                                + " — then press Check my code. I will hint first, then we can fix it together.",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                say("wrap", "That is the check-in. Your files stay in the list; zip download includes them."));
+    }
+
+    private static List<TutorEvent> reviewImported(LessonSnapshot snapshot, StudentProject project) {
+        LessonSnapshot.FileSnap file = focusSnap(snapshot);
+        if (file == null && project != null && project.present()) {
+            ImportedFile imported = focusFile(project);
+            file = new LessonSnapshot.FileSnap(
+                    imported.path(), imported.language(), imported.content(), imported.content(), "", "project");
+        }
+        if (file == null) {
+            return List.of(say("review-ok", "I do not see a file to review yet. Import a project or wait for the tutor to type one."));
+        }
+        boolean changed = file.changed();
+        String tutor = file.tutorContent() == null || file.tutorContent().isBlank() ? file.content() : file.tutorContent();
+        if (!changed) {
+            return List.of(say(
+                    "review-ok",
+                    "Your code in "
+                            + file.path()
+                            + " matches the tutor version. Nice work — you can keep going."));
+        }
+        return List.of(
+                say(
+                        "review-hint",
+                        "Hint first: compare "
+                                + file.path()
+                                + " with the tutor version. Keep the lesson comment and the original type."),
+                new TutorEvent(
+                        "review-board",
+                        "board_write",
+                        true,
+                        null,
+                        "text",
+                        "Hint: restore " + clip(file.path(), 24),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                say("review-fix-say", "Here is the fix. I will type the tutor version of this file."),
+                new TutorEvent(
+                        "review-code",
+                        "editor_type",
+                        null,
+                        null,
+                        null,
+                        null,
+                        file.language(),
+                        tutor,
+                        "auto",
+                        null,
+                        file.path()),
+                mark("review-mark", List.of(1, 2)));
+    }
+
+    private static ImportedFile focusFile(StudentProject project) {
+        ImportedFile keySource = null;
+        ImportedFile java = null;
+        for (ImportedFile file : project.files()) {
+            String path = file.path() == null ? "" : file.path();
+            String lang = file.language() == null ? "" : file.language();
+            if (java == null && "java".equals(lang)) {
+                java = file;
+            }
+            if (keySource == null
+                    && ("java".equals(lang) || "typescript".equals(lang) || "python".equals(lang))
+                    && !path.endsWith("package.json")
+                    && !path.endsWith("pom.xml")) {
+                keySource = file;
+            }
+        }
+        if (java != null) {
+            return java;
+        }
+        if (keySource != null) {
+            return keySource;
+        }
+        return project.files().getFirst();
+    }
+
+    private static LessonSnapshot.FileSnap focusSnap(LessonSnapshot snapshot) {
+        if (snapshot == null || snapshot.files().isEmpty()) {
+            return null;
+        }
+        if (snapshot.activePath() != null && !snapshot.activePath().isBlank()) {
+            for (LessonSnapshot.FileSnap file : snapshot.files()) {
+                if (snapshot.activePath().equals(file.path())) {
+                    return file;
+                }
+            }
+        }
+        for (LessonSnapshot.FileSnap file : snapshot.files()) {
+            if (file.changed()) {
+                return file;
+            }
+        }
+        return snapshot.files().getFirst();
+    }
+
+    private static String commentFor(String language, String topic) {
+        String line = clip(topic.replace('\n', ' '), 48);
+        return switch (language == null ? "" : language.toLowerCase()) {
+            case "python" -> "# taught: " + line + "\n";
+            case "html" -> "<!-- taught: " + line + " -->\n";
+            default -> "// taught: " + line + "\n";
+        };
+    }
+
+    private static String clip(String text, int max) {
+        if (text == null) {
+            return "";
+        }
+        return text.length() <= max ? text : text.substring(0, max);
+    }
+
+    private static List<TutorEvent> sampleStackLesson(String topic) {
         String asked = topic == null || topic.isBlank() ? "a small full-stack app" : topic.strip();
         String controller =
                 """

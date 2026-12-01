@@ -97,11 +97,23 @@ public record LessonSnapshot(
                     clip(text(item, "tutorContent"), 12_000),
                     clip(text(item, "diff"), 8_000),
                     text(item, "origin")));
-            if (files.size() >= 20) {
-                break;
-            }
+        }
+        files.sort((a, b) -> Integer.compare(fileRank(b), fileRank(a)));
+        if (files.size() > 20) {
+            files = new ArrayList<>(files.subList(0, 20));
         }
         return List.copyOf(files);
+    }
+
+    private static int fileRank(FileSnap file) {
+        int rank = 0;
+        if (file.changed()) {
+            rank += 4;
+        }
+        if ("project".equals(file.origin()) || "user".equals(file.origin())) {
+            rank += 1;
+        }
+        return rank;
     }
 
     private static List<BoardSnap> board(JsonNode node) {

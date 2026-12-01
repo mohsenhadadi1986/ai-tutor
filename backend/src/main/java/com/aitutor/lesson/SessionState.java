@@ -7,20 +7,27 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 
 import com.aitutor.event.TutorEvent;
+import com.aitutor.project.StudentProject;
 
 public final class SessionState {
     private final String id;
     private final UUID persistedId;
     private final String topic;
+    private final StudentProject project;
     private final List<TutorEvent> events = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     private StreamCancel cancel = new StreamCancel();
     private CompletableFuture<String> pendingAnswer;
 
     public SessionState(String id, String topic) {
+        this(id, topic, null);
+    }
+
+    public SessionState(String id, String topic, StudentProject project) {
         this.id = id;
         this.persistedId = UUID.randomUUID();
         this.topic = topic;
+        this.project = project;
     }
 
     public String id() {
@@ -33,6 +40,10 @@ public final class SessionState {
 
     public String topic() {
         return topic;
+    }
+
+    public StudentProject project() {
+        return project;
     }
 
     public StreamCancel cancel() {

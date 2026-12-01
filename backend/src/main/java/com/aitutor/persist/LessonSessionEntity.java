@@ -23,6 +23,9 @@ public class LessonSessionEntity {
     @Column(name = "files_json", nullable = false, columnDefinition = "TEXT")
     private String filesJson = "[]";
 
+    @Column(name = "project_id")
+    private UUID projectId;
+
     protected LessonSessionEntity() {}
 
     public LessonSessionEntity(UUID id, String topic, Instant createdAt) {
@@ -50,5 +53,13 @@ public class LessonSessionEntity {
 
     public void setFilesJson(String filesJson) {
         this.filesJson = filesJson == null || filesJson.isBlank() ? "[]" : filesJson;
+    }
+
+    public UUID getProjectId() {
+        return projectId;
+    }
+
+    public void setProjectId(UUID projectId) {
+        this.projectId = projectId;
     }
 }

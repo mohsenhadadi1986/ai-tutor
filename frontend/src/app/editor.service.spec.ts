@@ -121,6 +121,15 @@ describe('EditorService', () => {
     expect(editor.editable()).toBe(true);
   });
 
+  it('restores imported project files as read-only origin project', () => {
+    const editor = new EditorService();
+    editor.restore([
+      { path: 'src/Hello.java', language: 'java', content: 'class Hello {}', origin: 'project' },
+    ]);
+    expect(editor.files()[0].origin).toBe('project');
+    expect(editor.removeFile('src/Hello.java')).toBe(false);
+  });
+
   it('creates, renames, and deletes user files only', () => {
     const editor = new EditorService();
     const persist = vi.fn();

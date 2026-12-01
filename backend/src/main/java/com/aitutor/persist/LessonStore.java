@@ -40,10 +40,17 @@ public class LessonStore {
 
     @Transactional
     public void create(UUID id, String topic) {
+        create(id, topic, null);
+    }
+
+    @Transactional
+    public void create(UUID id, String topic, UUID projectId) {
         if (sessions.existsById(id)) {
             return;
         }
-        sessions.save(new LessonSessionEntity(id, topic, Instant.now()));
+        LessonSessionEntity session = new LessonSessionEntity(id, topic, Instant.now());
+        session.setProjectId(projectId);
+        sessions.save(session);
     }
 
     @Transactional
@@ -83,7 +90,7 @@ public class LessonStore {
             if ((tutorContent == null || tutorContent.isBlank()) && previous.tutorContent() != null) {
                 tutorContent = previous.tutorContent();
             }
-            String origin = "user".equals(previous.origin()) ? "user" : StoredLessonFile.originOf(file.origin());
+            String origin = keepOrigin(previous.origin(), file.origin());
             files.set(
                     index,
                     new StoredLessonFile(file.name(), file.language(), file.content(), tutorContent, origin));
@@ -191,6 +198,13 @@ public class LessonStore {
         } catch (IOException ex) {
             throw new IllegalStateException("Could not read lesson data", ex);
         }
+    }
+
+    private static String keepOrigin(String previous, String next) {
+        if ("user".equals(previous) || "project".equals(previous)) {
+            return previous;
+        }
+        return StoredLessonFile.originOf(next);
     }
 
     private JsonNode readTree(String json) {

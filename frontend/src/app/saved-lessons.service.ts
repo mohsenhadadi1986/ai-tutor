@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { LessonFile } from './lesson-files';
+import { LessonFile, originOf } from './lesson-files';
 import { SavedLessonDetail, SavedLessonFile, SavedLessonSummary } from './saved-lessons';
 
 @Injectable({ providedIn: 'root' })
@@ -31,6 +31,6 @@ export function toLessonFiles(files: SavedLessonFile[]): LessonFile[] {
     language: file.language || 'plaintext',
     content: file.content ?? '',
     tutorContent: file.tutorContent ?? file.content ?? '',
-    origin: file.origin === 'user' ? 'user' : 'tutor',
+    origin: originOf(file.origin),
   }));
 }

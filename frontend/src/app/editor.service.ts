@@ -6,6 +6,7 @@ import {
   isUserFile,
   languageFromPath,
   lessonFilePath,
+  originOf,
   uniqueLessonPath,
   upsertFile,
 } from './lesson-files';
@@ -261,7 +262,7 @@ export class EditorService {
       language: file.language || 'plaintext',
       content: file.content ?? '',
       tutorContent: file.tutorContent ?? file.content ?? '',
-      origin: file.origin === 'user' ? ('user' as const) : ('tutor' as const),
+      origin: originOf(file.origin),
     }));
     this.files.set(copy);
     const first = copy[0];

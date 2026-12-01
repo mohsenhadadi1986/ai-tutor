@@ -4,6 +4,7 @@ import {
   hasUserEdits,
   languageFromPath,
   lessonFilePath,
+  originOf,
   reviewFiles,
   uniqueLessonPath,
   upsertFile,
@@ -44,6 +45,11 @@ describe('lesson file paths', () => {
     expect(snaps[0].diff).toBe('-print(1)\n+print(2)');
     expect(snaps[0].tutorContent).toBe('print(1)');
     expect(snaps[0].origin).toBe('tutor');
+    expect(originOf('project')).toBe('project');
+    expect(originOf('user')).toBe('user');
+    expect(reviewFiles([{ path: 'A.java', language: 'java', content: 'class A {}', origin: 'project' }])[0].origin).toBe(
+      'project',
+    );
   });
 
   it('infers language and unique names from a path', () => {
