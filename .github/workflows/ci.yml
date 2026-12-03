@@ -65,3 +65,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build images
         run: docker compose build
+      - name: Validate production compose and deploy script
+        run: |
+          bash -n scripts/deploy.sh
+          DB_PASSWORD=ci-placeholder-not-used docker compose -f docker-compose.prod.yml config -q

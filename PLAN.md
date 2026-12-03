@@ -8,11 +8,11 @@ An AI tutor that, when the user says "teach me X", behaves like an expert human 
 - can be interrupted at any moment to ask questions
 
 ## Stack
-- Frontend: Angular (in /frontend) + Monaco Editor
-- Backend: Java Spring Boot (in /backend), WebSocket/STOMP + WebFlux for streaming
-- Database: DB2 on mainframe, ONLY for durable storage, async, never in the real-time path
-- LLM: Claude API, called from the backend only (the API key never reaches the frontend or the repo)
-- TTS/STT: browser Web Speech API first, higher-quality service later
+- Frontend: Angular 21 (in /frontend) + Monaco Editor
+- Backend: Java Spring Boot 3.5 / Java 21 (in /backend), raw WebSocket for streaming
+- Database: PostgreSQL, ONLY for durable storage, async, never in the real-time path
+- LLM: OpenAI-compatible chat completions (`LLM_API_KEY` / `LLM_BASE_URL`, OpenAI or OpenRouter), called from the backend only (the API key never reaches the frontend or the repo). Empty key → mock lesson.
+- TTS/STT: browser Web Speech API first, optional OpenAI-compatible `POST /audio/speech` when `TTS_API_KEY` is set
 
 ## Rules for the agent
 1. Do ONE step at a time. Never start the next step.
@@ -20,7 +20,7 @@ An AI tutor that, when the user says "teach me X", behaves like an expert human 
 3. Write a short plan (max 5 lines) before coding.
 4. Keep diffs small and focused. Do not rewrite whole files.
 5. Write tests, run them, and fix failures yourself.
-6. DB2 must never be in the real-time path (audio, events, streaming).
+6. Postgres must never be in the real-time path (audio, events, streaming).
 7. The event contract below must not change without my approval.
 8. Never commit secrets. Read keys from environment variables.
 9. At the end: open a PR with a short summary, how to run it, and how to test it.
@@ -65,7 +65,7 @@ Acceptance: the typed code runs and its output is visible.
 
 ## Step 4: Backend and LLM streaming
 - Spring Boot: WebSocket endpoint, start-lesson endpoint
-- Call the Claude API with structured output (tool use or JSON schema) that produces events matching the contract
+- Call an OpenAI-compatible chat-completions API with structured output (JSON) that produces events matching the contract. Empty `LLM_API_KEY` uses the mock provider.
 - Parse the stream incrementally and send each completed event to the frontend as soon as it is ready
 - In-memory SessionState per session (ConcurrentHashMap)
 - API key from environment variable
@@ -84,11 +84,10 @@ Note: cloud agents cannot test audio. Test with mocks; the human tests audio loc
 - Edits are included in the snapshot so the model sees them
 Acceptance: if I break the code, the tutor notices, explains the mistake, and fixes it.
 
-## Step 7: Persistence in DB2
-- Tables: LESSON_SESSION, SESSION_EVENT (event JSON), USER_PROGRESS
-- Spring Data JPA with the DB2 JCC driver
-- Writes are async (@Async or a queue) and never block the live stream
-- Use a local/test database in tests (no mainframe access needed)
+## Step 7: Persistence in Postgres — done
+- Tables for lessons, events, and user progress (Flyway + Spring Data JPA, PostgreSQL)
+- Writes are async (@Async / recorder) and never block the live stream
+- H2 in PostgreSQL mode for tests
 Acceptance: sessions are saved and can be replayed later, with no effect on live latency.
 
 ## Step 8: Quality
@@ -132,6 +131,20 @@ Acceptance:
 - Keyboard and screen-reader paths cover Teach, Ask, Mic, Interrupt, Check my code, Run, and Replay.
 
 Done.
+
+## Step 11: Production deployment (tutor.ai-eos.it)
+
+Ship the classroom to Mohsen's Hetzner VPS behind existing `edge-nginx`. Apps live under `/opt/apps/<app>`, run as `deploy`, join external network `edge`. Postgres must not join `edge`. Frontend is a production nginx static build that proxies `/api` and `/ws/lesson` so edge-nginx has one upstream (`ai-tutor-frontend`).
+
+- `docker-compose.prod.yml`: fixed container names, no host ports, `restart: unless-stopped`, memory limits for a 4 GB host, postgres on an internal network + named volume
+- `.env.production.example` listing every variable (no real secrets)
+- `scripts/deploy.sh`: git pull main, compose up --build, prune dangling images, health check, non-zero on failure
+- `.github/workflows/deploy.yml`: after CI on main succeeds (`workflow_run`) plus `workflow_dispatch`; official `ssh` only; secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`
+- `docs/DEPLOY.md`: one-time DNS, clone, `.env`, GitHub secrets, first manual deploy, rollback
+- Public demo stays in **mock mode** (empty `LLM_API_KEY` / `TTS_API_KEY`) and behind nginx Basic Auth at the edge reverse proxy. Do not put live keys on tutor.ai-eos.it until app auth and rate limiting exist.
+- `/ws/lesson` allowed origins come from `WS_ALLOWED_ORIGINS` (localhost in dev, `https://tutor.ai-eos.it` in prod)
+
+Acceptance: draft PR only. Do not merge, do not SSH to the VPS, do not create secrets.
 
 ## Definition of done for every step
 - Builds pass for frontend and backend

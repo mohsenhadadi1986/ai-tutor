@@ -1,0 +1,111 @@
+# Production stack for tutor.ai-eos.it on the Hetzner VPS.
+# No host ports. Public traffic reaches ai-tutor-frontend via edge-nginx on network `edge`.
+# Run: docker compose -f docker-compose.prod.yml up -d --build
+# Requires: docker network `edge` (external), and .env from .env.production.example.
+#
+# Public demo safety: leave LLM_API_KEY and TTS_API_KEY empty (mock lesson + browser TTS).
+# Do not set live keys on tutor.ai-eos.it unless nginx Basic Auth AND rate limiting exist.
+
+name: ai-tutor
+
+services:
+  frontend:
+    build: ./frontend
+    container_name: ai-tutor-frontend
+    restart: unless-stopped
+    mem_limit: 96m
+    mem_reservation: 32m
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build: ./backend
+    container_name: ai-tutor-backend
+    restart: unless-stopped
+    mem_limit: 768m
+    mem_reservation: 256m
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=25.0"
+      # Empty keys (the default) keep the public demo in mock mode.
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      TTS_API_KEY: ${TTS_API_KEY:-}
+      TTS_BASE_URL: ${TTS_BASE_URL:-https://api.openai.com/v1}
+      TTS_MODEL: ${TTS_MODEL:-tts-1}
+      TTS_VOICE: ${TTS_VOICE:-nova}
+      TTS_PROVIDER: ${TTS_PROVIDER:-auto}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-https://tutor.ai-eos.it}
+      DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/aitutor}
+      DB_USER: ${DB_USER:-aitutor}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-tutor-postgres
+    restart: unless-stopped
+    mem_limit: 256m
+    mem_reservation: 64m
+    command: postgres -c shared_buffers=64MB -c max_connections=50
+    environment:
+      POSTGRES_DB: aitutor
+      POSTGRES_USER: ${DB_USER:-aitutor}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d aitutor"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  postgres_data:
+    name: ai-tutor-postgres-data
+
+networks:
+  internal:
+    name: ai-tutor-internal
+  edge:
+    name: edge
+    external: true
