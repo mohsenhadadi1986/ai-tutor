@@ -141,7 +141,7 @@ Ship the classroom to Mohsen's Hetzner VPS behind existing `edge-nginx`. Apps li
 - `scripts/deploy.sh`: git pull main, compose up --build, prune dangling images, health check, non-zero on failure
 - `.github/workflows/deploy.yml`: after CI on main succeeds (`workflow_run`) plus `workflow_dispatch`; official `ssh` only; secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`
 - `docs/DEPLOY.md`: one-time DNS, clone, `.env`, GitHub secrets, first manual deploy, rollback
-- Public demo stays in **mock mode** (empty `LLM_API_KEY` / `TTS_API_KEY`) and behind nginx Basic Auth in the deployment repo (same pattern as `family.ai-eos.it`). Do not put live keys on tutor.ai-eos.it until app auth and rate limiting exist.
+- Public demo stays in **mock mode** (empty `LLM_API_KEY` / `TTS_API_KEY`) and behind nginx Basic Auth at the edge reverse proxy. Do not put live keys on tutor.ai-eos.it until app auth and rate limiting exist.
 - `/ws/lesson` allowed origins come from `WS_ALLOWED_ORIGINS` (localhost in dev, `https://tutor.ai-eos.it` in prod)
 
 Acceptance: draft PR only. Do not merge, do not SSH to the VPS, do not create secrets.

@@ -8,7 +8,7 @@ The LinkedIn / public demo at **tutor.ai-eos.it** must run in **mock mode**:
 
 - Leave `LLM_API_KEY` and `TTS_API_KEY` **empty** in `/opt/apps/ai-tutor/.env`. Empty keys use the deterministic sample lesson and the browser Web Speech API.
 - Do **not** put a live OpenAI/OpenRouter key on that host unless both of these exist: nginx Basic Auth (this section) **and** application-level rate limiting. Without those, anyone who reaches `/ws/lesson` can spend the key.
-- Sit the site behind nginx Basic Auth in the **deployment** repo, same pattern as `family.ai-eos.it`. Do not edit that repo from this PR; copy the snippet below there yourself.
+- Sit the site behind nginx Basic Auth in the **deployment** repo (edge reverse proxy). Do not edit that repo from this PR; copy the snippet below there yourself.
 
 `WS_ALLOWED_ORIGINS` defaults to `https://tutor.ai-eos.it` in `docker-compose.prod.yml`. The backend rejects `/ws/lesson` handshakes from other `Origin` headers.
 
@@ -27,7 +27,7 @@ Do not put secrets in git. This document does not create GitHub secrets or chang
 Create an **A** record:
 
 ```text
-tutor.ai-eos.it  →  <same VPS IPv4 as ai-eos.it>
+tutor.ai-eos.it  →  <VPS IPv4>
 ```
 
 Wait until it resolves before requesting a certificate.
@@ -70,9 +70,9 @@ The workflow SSHs and runs `cd /opt/apps/ai-tutor && ./scripts/deploy.sh`. It do
 
 ## 5 — TLS, Basic Auth, and edge-nginx (deployment repo)
 
-Certificates live in the existing `quickdish_letsencrypt_data` volume. Issue a cert for the new hostname (from the QuickDish certbot profile, same pattern as `family.ai-eos.it`).
+Issue a Let's Encrypt certificate for `tutor.ai-eos.it` using the same certbot/volume setup already used by edge-nginx.
 
-Basic Auth files live **outside** git, same host path the edge-nginx container already mounts as `/etc/nginx/htpasswd/` (see [deployment/proxy/README.md](https://github.com/mohsenhadadi1986/deployment/blob/main/proxy/README.md)). `nginx:1.31.4` workers run as uid/gid **101**. Create a tutor htpasswd (do this on the VPS; pick your own username/password):
+Basic Auth files live **outside** git. Mount them into the edge-nginx container as `/etc/nginx/htpasswd/` (directory mount). nginx workers typically run as uid/gid **101**. Create a tutor htpasswd on the VPS (pick your own username/password):
 
 ```bash
 sudo apt-get install -y apache2-utils   # provides htpasswd, if missing
@@ -84,7 +84,7 @@ sudo chmod 640 /opt/apps/edge-proxy/htpasswd/tutor
 
 `-c` creates the file (omit it to add another user). `-B` is bcrypt. The directory is already 755 so uid 101 can traverse it; the file must be 640.
 
-Then add a site file in `/opt/apps/deployment/proxy/conf.d/` (for example `tutor.conf`) that proxies **only** to `ai-tutor-frontend:80`, requires Basic Auth on every location (including `/ws/lesson`), and forwards WebSocket upgrades. Sketch (adjust to match current snippets; this is the `family.ai-eos.it` pattern plus the WebSocket headers this app needs):
+Then add a site file in the deployment repo's nginx `conf.d/` (for example `tutor.conf`) that proxies **only** to `ai-tutor-frontend:80`, requires Basic Auth on every location (including `/ws/lesson`), and forwards WebSocket upgrades. Sketch:
 
 ```nginx
 map $http_upgrade $tutor_connection_upgrade {

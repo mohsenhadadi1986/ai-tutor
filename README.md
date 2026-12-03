@@ -6,7 +6,7 @@ When you ask the tutor to teach a topic, it plans a lesson, speaks, draws on a w
 
 ## Live demo
 
-[tutor.ai-eos.it](https://tutor.ai-eos.it) is the public demo. It is password-protected (nginx Basic Auth, same pattern as [family.ai-eos.it](https://family.ai-eos.it)) and runs in **mock mode** (no `LLM_API_KEY` or `TTS_API_KEY`). Ask Mohsen for the credentials. Do not put a live API key on that host until app-level auth and rate limiting exist.
+[tutor.ai-eos.it](https://tutor.ai-eos.it) is the public demo. It is password-protected with nginx Basic Auth at the reverse proxy and runs in **mock mode** (no `LLM_API_KEY` or `TTS_API_KEY`). Ask Mohsen for the credentials. Do not put a live API key on that host until app-level auth and rate limiting exist.
 
 ## Screenshots
 
