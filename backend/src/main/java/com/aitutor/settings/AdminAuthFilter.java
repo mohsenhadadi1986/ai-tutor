@@ -65,12 +65,11 @@ public class AdminAuthFilter extends OncePerRequestFilter {
     }
 
     private static String providedToken(HttpServletRequest request) {
-        String header = AdminTokens.bearer(request.getHeader("Authorization"));
-        if (!header.isBlank()) {
-            return header;
-        }
         String named = request.getHeader("X-Admin-Token");
-        return named == null ? "" : named.trim();
+        if (named != null && !named.isBlank()) {
+            return named.trim();
+        }
+        return AdminTokens.bearer(request.getHeader("Authorization"));
     }
 
     static String clientKey(HttpServletRequest request) {

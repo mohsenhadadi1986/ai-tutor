@@ -30,7 +30,7 @@ const snapshot = {
 };
 
 describe('AdminSettingsService', () => {
-  it('sends the bearer token and never posts a masked secret as the value', async () => {
+  it('sends X-Admin-Token and never sets Authorization', async () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -39,7 +39,8 @@ describe('AdminSettingsService', () => {
 
     const got = api.get('admin-token');
     const getReq = http.expectOne('/api/admin/settings');
-    expect(getReq.request.headers.get('Authorization')).toBe('Bearer admin-token');
+    expect(getReq.request.headers.get('X-Admin-Token')).toBe('admin-token');
+    expect(getReq.request.headers.has('Authorization')).toBe(false);
     getReq.flush(snapshot);
     await expect(got).resolves.toMatchObject({ encryptionReady: true });
     expect(JSON.stringify(snapshot)).not.toContain('sk-');
@@ -47,6 +48,8 @@ describe('AdminSettingsService', () => {
     const saved = api.save('admin-token', { LLM_MODEL: 'gpt-4o-mini' }, ['LLM_API_KEY']);
     const putReq = http.expectOne('/api/admin/settings');
     expect(putReq.request.method).toBe('PUT');
+    expect(putReq.request.headers.get('X-Admin-Token')).toBe('admin-token');
+    expect(putReq.request.headers.has('Authorization')).toBe(false);
     expect(putReq.request.body).toEqual({
       values: { LLM_MODEL: 'gpt-4o-mini' },
       clear: ['LLM_API_KEY'],
@@ -56,6 +59,8 @@ describe('AdminSettingsService', () => {
 
     const tested = api.test('admin-token', 'llm', { LLM_API_KEY: 'sk-new' });
     const testReq = http.expectOne('/api/admin/settings/test');
+    expect(testReq.request.headers.get('X-Admin-Token')).toBe('admin-token');
+    expect(testReq.request.headers.has('Authorization')).toBe(false);
     expect(testReq.request.body).toEqual({ service: 'llm', values: { LLM_API_KEY: 'sk-new' } });
     testReq.flush({ ok: true, service: 'llm', message: 'Connection succeeded (HTTP 200).' });
     await expect(tested).resolves.toMatchObject({ ok: true, service: 'llm' });
