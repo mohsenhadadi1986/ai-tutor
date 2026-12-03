@@ -65,12 +65,26 @@ Keys stay on the backend. Never put them in the frontend or commit them.
 | `TTS_MODEL` | `tts-1` | Speech model id. |
 | `TTS_VOICE` | `nova` | Voice id for that endpoint. |
 | `TTS_PROVIDER` | `auto` | `auto` uses server TTS when there is a key, otherwise browser fallback. Set `browser` or `none` to force the Web Speech API. |
+| `STT_API_KEY` | empty | Optional OpenAI-compatible transcription key. The classroom mic still uses the browser Speech Recognition API. |
+| `STT_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible root (include `/v1`). |
+| `STT_MODEL` | `whisper-1` | Transcription model id. |
+| `STT_PROVIDER` | `auto` | Stored with the same override rules as TTS. `browser` records that intent. |
+| `ADMIN_TOKEN` | empty | Protects `GET`/`PUT /api/admin/settings`. Empty disables the admin API. Generate with `openssl rand -base64 32`. |
+| `SETTINGS_ENCRYPTION_KEY` | empty | AES-256-GCM key for secrets stored in Postgres. Required to save API keys from the admin page. Generate with `openssl rand -base64 32`. |
 | `DB_URL` | `jdbc:postgresql://localhost:5432/aitutor` | JDBC URL. Compose uses `jdbc:postgresql://postgres:5432/aitutor`. |
 | `DB_USER` | `aitutor` | Postgres user. |
 | `DB_PASSWORD` | `aitutor` | Postgres password (local default only). |
 | `WS_ALLOWED_ORIGINS` | `http://localhost:4200,...` | Comma-separated `Origin` headers allowed for `/ws/lesson`. Production example: `https://tutor.ai-eos.it`. |
 
 Copy `.env.example` to `.env` before `docker compose up`, or export the variables. On startup the backend logs LLM and TTS `provider`, the **host** of each base URL, and `model`. It never logs keys.
+
+### Admin settings page
+
+You can set LLM, voice (TTS/STT), and other third-party keys from the browser instead of editing `.env`. Open **http://localhost:4200/admin/settings** (or **API settings** in the classroom gear menu), enter `ADMIN_TOKEN`, and save. Database values override environment variables; env remains the fallback, so an existing deploy keeps working until you save. Changes apply to the next lesson or TTS request without a restart.
+
+Secrets are stored in Postgres encrypted with AES-256-GCM (`SETTINGS_ENCRYPTION_KEY`). The page only shows whether a secret is set and its last four characters. **Test LLM**, **Test TTS**, and **Test STT** make a tiny request to the configured OpenAI-compatible endpoint and report success or the error without the key. Infrastructure values (`DB_URL`, `ADMIN_TOKEN`, `SETTINGS_ENCRYPTION_KEY`) are not shown and cannot be saved through this page.
+
+If `SETTINGS_ENCRYPTION_KEY` is missing, non-secret fields can still be saved; saving an API key is rejected with a message that includes `openssl rand -base64 32`. If `ADMIN_TOKEN` is empty, the admin API is disabled. Failed logins are rate-limited.
 
 If `LLM_API_KEY` is set but `LLM_BASE_URL` is not, the default is OpenAI (`https://api.openai.com/v1`). An OpenRouter key against that host returns **401**. Always set the matching base URL, including `/v1`.
 

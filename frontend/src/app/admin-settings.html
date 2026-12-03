@@ -1,0 +1,116 @@
+<main class="admin">
+  <header class="bar">
+    <a routerLink="/" class="back">Back to classroom</a>
+    <h1>API settings</h1>
+    @if (unlocked()) {
+      <button type="button" class="ghost" (click)="lock()">Lock</button>
+    }
+  </header>
+
+  @if (error()) {
+    <p class="banner error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="banner ok" role="status">{{ notice() }}</p>
+  }
+
+  @if (!unlocked()) {
+    <form class="gate" (submit)="unlock($event)">
+      <p>
+        Enter the server <code>ADMIN_TOKEN</code>. Keys stay on the backend. This page never shows a full
+        secret.
+      </p>
+      <label>
+        Admin token
+        <input
+          type="password"
+          name="admin-token"
+          autocomplete="off"
+          [value]="token()"
+          (input)="token.set($any($event.target).value)"
+        />
+      </label>
+      <button type="submit" class="play" [disabled]="loading()">{{ loading() ? 'Checking…' : 'Unlock' }}</button>
+    </form>
+  } @else if (snapshot(); as snap) {
+    @if (!snap.encryptionReady) {
+      <p class="banner warn" role="status">{{ snap.encryptionMessage }}</p>
+    }
+
+    <form class="form" (submit)="save($event)">
+      @for (group of snap.groups; track group.id) {
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>{{ group.label }}</h2>
+              <p class="help">{{ group.help }}</p>
+            </div>
+            @if (group.tests.length) {
+              <div class="tests">
+                @for (service of group.tests; track service) {
+                  <button type="button" class="ghost" (click)="testService(service)" [disabled]="saving()">
+                    {{ testLabel(service) }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+          @for (service of group.tests; track service) {
+            @if (testResult(service); as result) {
+              @if (result === 'pending') {
+                <p class="test-msg">Testing…</p>
+              } @else {
+                <p class="test-msg" [class.ok]="result.ok" [class.bad]="!result.ok">{{ result.message }}</p>
+              }
+            }
+          }
+          @if (group.fields.length === 0) {
+            <p class="empty">No additional third-party services are configured.</p>
+          }
+          @for (field of group.fields; track field.key) {
+            <div class="field">
+              <div class="field-head">
+                <label [attr.for]="fieldId(field)">{{ field.label }}</label>
+                <span class="source" [attr.data-source]="field.source">{{ sourceLabel(field.source) }}</span>
+              </div>
+              <p class="help">{{ field.help }}</p>
+              @if (field.options.length) {
+                <select
+                  [id]="fieldId(field)"
+                  [value]="drafts()[field.key]"
+                  (change)="setDraft(field.key, $any($event.target).value)"
+                >
+                  @for (option of field.options; track option) {
+                    <option [value]="option">{{ option }}</option>
+                  }
+                </select>
+              } @else {
+                <input
+                  [id]="fieldId(field)"
+                  [type]="field.secret ? 'password' : 'text'"
+                  [name]="field.key"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [placeholder]="field.secret ? field.maskedValue || 'Not set' : ''"
+                  [value]="drafts()[field.key]"
+                  (input)="setDraft(field.key, $any($event.target).value)"
+                />
+              }
+              @if (field.secret) {
+                <p class="hint">Leave blank to keep the current key. Last four characters: {{ field.maskedValue || 'none' }}.</p>
+              }
+              @if (field.source === 'database') {
+                <button type="button" class="linkish" (click)="clearStored(field.key)" [disabled]="saving()">
+                  Use environment value
+                </button>
+              }
+            </div>
+          }
+        </section>
+      }
+      <div class="actions">
+        <button type="submit" class="play" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+      </div>
+    </form>
+  }
+</main>

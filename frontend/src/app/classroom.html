@@ -1,0 +1,277 @@
+<a class="skip" href="#composer">Skip to question</a>
+<main class="tutor" [attr.data-max]="chrome.stageMax()" [attr.data-transcript]="chrome.transcriptMode()">
+  <header class="appbar">
+    <button
+      type="button"
+      class="icon-btn"
+      (click)="chrome.toggleLibrary()"
+      [attr.aria-expanded]="chrome.libraryOpen()"
+      aria-controls="library"
+      aria-label="Library"
+    >
+      <span class="icon-bars" aria-hidden="true"></span>
+    </button>
+    <div class="brand">
+      <h1 class="wordmark">AI Tutor</h1>
+      <p class="sr">{{ title() }}</p>
+      <p class="turn" [attr.data-kind]="turn().kind" role="status" aria-live="polite">
+        <span class="turn-dot" aria-hidden="true"></span>
+        <span>{{ turn().label }}</span>
+      </p>
+    </div>
+    <form class="topic" (submit)="teach($event)">
+      <label>
+        <span class="sr">What do you want to learn?</span>
+        <input
+          type="text"
+          name="topic"
+          [value]="topic()"
+          (input)="topic.set($any($event.target).value)"
+          placeholder="What do you want to learn?"
+          [disabled]="playing()"
+          aria-keyshortcuts="Alt+T"
+        />
+      </label>
+      <div class="actions">
+        <button type="submit" class="play" [disabled]="playing() || !topic().trim()" aria-keyshortcuts="Alt+T">
+          Teach
+        </button>
+        <button
+          type="button"
+          class="stop"
+          (click)="interrupt()"
+          [disabled]="!playing()"
+          aria-keyshortcuts="Escape Alt+I"
+        >
+          Interrupt
+        </button>
+      </div>
+    </form>
+    <div class="settings-wrap">
+      <button
+        type="button"
+        class="icon-btn gear"
+        (click)="chrome.toggleSettings(); $event.stopPropagation()"
+        [class.on]="chrome.settingsOpen()"
+        [attr.aria-expanded]="chrome.settingsOpen()"
+        aria-controls="settings"
+        aria-label="Settings"
+      >
+        <span class="icon-gear" aria-hidden="true"></span>
+      </button>
+      <div
+        id="settings"
+        class="menu"
+        role="menu"
+        [class.open]="chrome.settingsOpen()"
+        (click)="$event.stopPropagation()"
+      >
+        <h2>Settings</h2>
+        <div class="group">
+          <p class="group-label">Appearance</p>
+          <div class="row">
+            <span>Theme</span>
+            <div class="seg" role="group" aria-label="Theme">
+              <button
+                type="button"
+                [class.on]="theme.preference() === 'light'"
+                (click)="theme.setPreference('light')"
+              >
+                Light
+              </button>
+              <button
+                type="button"
+                [class.on]="theme.preference() === 'dark'"
+                (click)="theme.setPreference('dark')"
+              >
+                Dark
+              </button>
+              <button
+                type="button"
+                [class.on]="theme.preference() === 'system'"
+                (click)="theme.setPreference('system')"
+              >
+                System
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="group">
+          <p class="group-label">Voice</p>
+          <div class="row">
+            <span>Mute</span>
+            <button
+              type="button"
+              class="ghost"
+              (click)="toggleMute()"
+              [class.on]="muted()"
+              [attr.aria-pressed]="muted()"
+              [title]="ttsProvider() === 'server' ? 'Mute quality TTS' : 'Mute browser voice'"
+            >
+              {{ muted() ? 'Unmute' : 'Mute' }}
+            </button>
+          </div>
+          <div class="row">
+            <label class="speed">
+              Speed
+              <select [value]="rateLabel()" (change)="changeRate($event)" aria-label="Speech speed">
+                <option value="0.75">0.75×</option>
+                <option value="1">1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <span>Replay</span>
+            <button type="button" class="ghost replay" (click)="replay()" [disabled]="!canReplay()">Replay</button>
+          </div>
+          <label class="check speak-replay">
+            <input
+              type="checkbox"
+              [checked]="speakOnReplay()"
+              (change)="speakOnReplay.set($any($event.target).checked)"
+            />
+            Speak on replay
+          </label>
+        </div>
+        <div class="group">
+          <p class="group-label">Lesson</p>
+          <button
+            type="button"
+            class="ghost download"
+            (click)="download()"
+            [disabled]="!canDownload() || exporting()"
+          >
+            Download lesson (.zip)
+          </button>
+        </div>
+        <div class="group">
+          <p class="group-label">Services</p>
+          <a routerLink="/admin/settings" class="admin-link">API settings</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  <div
+    class="backdrop"
+    [class.open]="chrome.libraryOpen()"
+    (click)="chrome.closeLibrary()"
+  ></div>
+  <aside
+    id="library"
+    class="drawer"
+    [class.open]="chrome.libraryOpen()"
+    aria-label="Library"
+  >
+    <div class="drawer-head">
+      <p class="label">Library</p>
+      <button type="button" class="ghost" (click)="chrome.closeLibrary()">Close</button>
+    </div>
+    <app-saved-lessons (opened)="openSaved($event)" (playRequested)="openAndReplay($event)" />
+    <app-project-panel [disabled]="playing()" (imported)="useProject($event)" (cleared)="clearProject()" />
+  </aside>
+
+  <div class="stage" [style.grid-template-columns]="stageCols()">
+    <div class="board-col">
+      <app-board />
+    </div>
+    <button
+      type="button"
+      class="split-v"
+      (pointerdown)="startBoardSplit($event)"
+      aria-label="Resize whiteboard and editor"
+    ></button>
+    <div class="work" [style.grid-template-rows]="workRows()">
+      <app-editor />
+      <button
+        type="button"
+        class="split-h"
+        (pointerdown)="startSplit($event)"
+        aria-label="Resize editor and terminal"
+      ></button>
+      <app-terminal />
+    </div>
+  </div>
+
+  <footer class="dock">
+    <section class="talk" aria-label="Tutor explanations">
+      <p class="label">Tutor</p>
+      <div class="log" #talkLog>
+        @if (spoken().length === 0) {
+          <p class="placeholder">Ask for a topic. The tutor plans, draws on the board, then types the code.</p>
+        } @else {
+          @for (line of spoken(); track $index) {
+            @if (liveLine($index)) {
+              <p class="say live" aria-live="polite">
+                @for (word of words(); track $index) {
+                  <span [class.current]="$index === currentWord()">{{ $index === 0 ? '' : ' ' }}{{ word.text }}</span>
+                }
+              </p>
+            } @else {
+              <div class="say" [class.history]="$index < spoken().length - 1">
+                @for (part of spokenParts(line); track $index) {
+                  @switch (part.kind) {
+                    @case ('code') {
+                      <code>{{ part.text }}</code>
+                    }
+                    @case ('block') {
+                      <pre><code>{{ part.text }}</code></pre>
+                    }
+                    @default {
+                      <span>{{ part.text }}</span>
+                    }
+                  }
+                }
+              </div>
+            }
+          }
+        }
+      </div>
+      <button type="button" class="tool" (click)="chrome.cycleTranscript()">
+        {{ chrome.transcriptMode() === 'collapsed' ? 'Expand' : 'Collapse' }}
+      </button>
+    </section>
+    <form id="composer" class="ask composer" (submit)="submitQuestion($event)">
+      @if (listening()) {
+        <div class="recording" role="status" aria-live="polite">
+          <span class="pulse" aria-hidden="true"></span>
+          <p class="interim">{{ micTranscript() || 'Listening…' }}</p>
+          <button type="button" class="stop-rec" (click)="stopMic()" aria-label="Stop recording">Stop</button>
+        </div>
+      }
+      <div class="composer-row">
+        <button
+          type="button"
+          class="mic"
+          (click)="toggleMic()"
+          [disabled]="!canListen()"
+          [class.listening]="listening()"
+          [attr.aria-pressed]="listening()"
+          [attr.aria-label]="listening() ? 'Stop microphone' : 'Start microphone'"
+          aria-keyshortcuts="Alt+M"
+        >
+          {{ listening() ? 'Stop' : 'Mic' }}
+        </button>
+        <label>
+          <span class="sr">{{ waitingForUser() ? 'Answer the tutor' : 'Ask a question' }}</span>
+          <input
+            type="text"
+            name="question"
+            [value]="question()"
+            (input)="question.set($any($event.target).value)"
+            [placeholder]="askPlaceholder()"
+            [disabled]="!sessionOpen()"
+            aria-keyshortcuts="Enter"
+          />
+        </label>
+        <button type="submit" class="ask-btn send" [disabled]="!canSubmitQuestion()">Send</button>
+      </div>
+    </form>
+  </footer>
+</main>

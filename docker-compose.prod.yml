@@ -51,6 +51,12 @@ services:
       TTS_MODEL: ${TTS_MODEL:-tts-1}
       TTS_VOICE: ${TTS_VOICE:-nova}
       TTS_PROVIDER: ${TTS_PROVIDER:-auto}
+      STT_API_KEY: ${STT_API_KEY:-}
+      STT_BASE_URL: ${STT_BASE_URL:-https://api.openai.com/v1}
+      STT_MODEL: ${STT_MODEL:-whisper-1}
+      STT_PROVIDER: ${STT_PROVIDER:-auto}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-https://tutor.ai-eos.it}
       DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/aitutor}
       DB_USER: ${DB_USER:-aitutor}
