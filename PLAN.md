@@ -33,7 +33,7 @@ Common fields: id (string), type, parallelWithPrev (optional boolean).
 
 Per-type fields:
 - say: text
-- board_write: mode ("text" | "arrow" | "box" | "clear" | "plot"), content, optional emphasis ("normal" | "formula" | "definition" | "result" | "warning"). Plot content is JSON: title, xLabel, yLabel, xMin, xMax, series (expr, points, or hline y).
+- board_write: mode ("text" | "arrow" | "box" | "new_page" | "clear" | "plot" | "draw" | "shape"), content, optional emphasis ("normal" | "formula" | "definition" | "result" | "warning"). `clear` is an alias for `new_page` (a new notebook page; earlier pages are kept). Plot content is JSON: title, xLabel, yLabel, xMin, xMax, series (expr, points, or hline y). Draw/shape content is JSON: title, optional preset, shapes (line, arrow, circle, ellipse, arc, rect, polygon, polyline, point, text, angle) on a 0–100 canvas.
 - editor_type: language, code, speed ("auto" or chars per second)
 - highlight: lines (array of line numbers)
 - run: (no extra fields)

@@ -1,5 +1,6 @@
 import { afterNextRender, Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { DrawView, drawView } from './board-draw';
 import { fallbackMathHtml, renderBoardMath } from './board-math';
 import { PlotView, plotView } from './board-plot';
 import { BoardService } from './board.service';
@@ -19,6 +20,10 @@ export class BoardPane {
   private readonly math = signal<Map<string, SafeHtml>>(new Map());
   private readonly pendingMath = new Set<string>();
   protected readonly marks = this.board.marks;
+  protected readonly pages = this.board.pages;
+  protected readonly viewIndex = this.board.viewIndex;
+  protected readonly pageLabel = this.board.pageLabel;
+  protected readonly followingLive = this.board.followingLive;
   protected readonly maximized = computed(() => this.chrome.stageMax() === 'board');
   protected readonly fullscreen = computed(() => this.chrome.fullscreen() === 'board');
 
@@ -37,6 +42,15 @@ export class BoardPane {
           this.math.update((map) => new Map(map).set(mark.id, this.sanitizer.bypassSecurityTrustHtml(html)));
         });
       }
+    });
+    effect(() => {
+      this.viewIndex();
+      queueMicrotask(() => {
+        const root = this.scroller()?.nativeElement;
+        if (root) {
+          root.scrollTop = 0;
+        }
+      });
     });
     effect(() => {
       const current = this.marks().some((mark) => mark.current);
@@ -60,6 +74,32 @@ export class BoardPane {
 
   protected plotOf(content: string): PlotView | null {
     return plotView(content);
+  }
+
+  protected drawOf(content: string): DrawView | null {
+    return drawView(content);
+  }
+
+  protected shapeOpacity(progress: number, index: number, total: number): number {
+    const start = index / Math.max(1, total);
+    const span = 1 / Math.max(1, total);
+    return Math.max(0, Math.min(1, (progress - start) / span));
+  }
+
+  protected prevPage(): void {
+    this.board.prevPage();
+  }
+
+  protected nextPage(): void {
+    this.board.nextPage();
+  }
+
+  protected showPage(index: number): void {
+    this.board.showPage(index);
+  }
+
+  protected goLive(): void {
+    this.board.goLive();
   }
 
   protected toggleMaximize(): void {

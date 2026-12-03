@@ -87,7 +87,7 @@ class EventStreamParserTest {
                 "{\"id\":\"c\",\"type\":\"board_write\",\"mode\":\"clear\"}"
                         + "{\"id\":\"f\",\"type\":\"board_write\",\"mode\":\"text\",\"emphasis\":\"formula\","
                         + "\"content\":\"$H\\\\psi = E\\\\psi$\"}");
-        assertEquals("clear", events.get(0).mode());
+        assertEquals("new_page", events.get(0).mode());
         assertEquals("formula", events.get(1).emphasis());
         assertTrue(events.get(1).content().contains("psi"));
     }

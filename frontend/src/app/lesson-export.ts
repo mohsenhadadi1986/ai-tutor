@@ -13,6 +13,9 @@ export interface LessonSnapshot {
 export function lessonOutline(snapshot: LessonSnapshot): string[] {
   const items: string[] = [];
   for (const note of snapshot.board) {
+    if (note.mode === 'plot' || note.mode === 'draw' || note.mode === 'shape' || note.mode === 'new_page' || note.mode === 'clear') {
+      continue;
+    }
     items.push(...splitOutlineItems(note.content));
   }
   return items;
@@ -119,11 +122,22 @@ export async function buildLessonPdf(
     });
   }
 
-  heading('Whiteboard');
   if (snapshot.board.length === 0) {
+    heading('Whiteboard');
     writeWrapped('The board was empty.', 11);
   } else {
+    let page = 1;
+    heading(`Whiteboard page ${page}`);
     for (const note of snapshot.board) {
+      if (note.mode === 'new_page' || note.mode === 'clear') {
+        page += 1;
+        heading(`Whiteboard page ${page}`);
+        continue;
+      }
+      if (note.mode === 'plot' || note.mode === 'draw' || note.mode === 'shape') {
+        writeWrapped(`[${note.mode}] ${note.content.slice(0, 180)}`, 10, 4);
+        continue;
+      }
       writeWrapped(`[${note.mode}] ${note.content}`, 11, 4);
     }
   }

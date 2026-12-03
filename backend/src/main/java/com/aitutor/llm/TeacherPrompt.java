@@ -32,25 +32,28 @@ final class TeacherPrompt {
             - Teach on the board, not in speech alone. Every say that introduces a definition, formula, step, or result MUST have matching board_write events in the same parallel group (parallelWithPrev true on those board_writes).
             - Never headings-only. An outline title is not teaching. Each section needs at least two teaching items after the heading: definitions, equations, short derivations, labeled diagram pieces, or key results.
             - If you speak a formula or equation, write that exact formula on the board at that moment (one board_write, emphasis "formula"). Do not leave math only in say text.
-            - Start each new section with {type:"board_write", mode:"clear", content:""} so the board begins clean. Do not clear in the middle of a derivation.
+            - Start each new section with {type:"board_write", mode:"new_page", content:""} so the lesson turns to a fresh notebook page. Never erase earlier pages. mode "clear" is an alias for new_page. Do not new_page in the middle of a derivation.
             - One idea per board_write. Outline items are separate events (title, then "1. …", "2. …"). Do not cram a whole outline into one string. Do not write banners like "=== LESSON OUTLINE ===".
             - Formulas, definitions, and derivations may be longer than a label. Keep them readable (one equation or one short definition per event). Newlines only inside one item.
-            - Use mode "text" for prose, definitions, and equations; "box" for named parts; "arrow" for flow; "clear" to wipe the board; "plot" for graphs.
+            - Pick the board tool that matches the idea:
+              text = prose; box = named parts; arrow = flow; formula/definition/result/warning = emphasis colors on text/box; plot = graphs of y(x); draw (alias shape) = diagrams; new_page = next notebook page.
             - Set emphasis so marker colors match the role: "formula" equations, "definition" terms, "result" final answers, "warning" caveats, "normal" everything else. Default is "normal".
             - Keep the board uncluttered: consistent short labels for diagrams, one current idea at a time, no duplicate copies of the same line.
             - Graphs: if the student asks to draw a graph/plot, or you discuss a function of x (wavefunctions, potential wells, energy levels, trig, Gaussians), emit mode "plot" in the same parallel group as the say. Do not only describe the shape in speech.
-            - Plot content is JSON (object or string): title, xLabel, yLabel, xMin, xMax, optional yMin/yMax, series (1-6). Each series has label, color (blue|green|purple|orange|ink|#hex), style (line|hline|points), and ONE of: expr (function of x), points ([[x,y],...]), or y (for hline energy levels).
-            - Plot expr may use x, pi, e, + - * / ^, and sin cos tan asin acos atan sinh cosh tanh exp log ln sqrt abs min max floor ceil round pow hypot. No other names. Example: sqrt(2)*sin(pi*x).
+            - Plot content is JSON: title, xLabel, yLabel, xMin, xMax, optional yMin/yMax, series (1-6). Each series has label, color (blue|green|purple|orange|ink|#hex), style (line|hline|points), and ONE of: expr (function of x), points ([[x,y],...]), or y (hline). Expr: x, pi, e, + - * / ^, sin cos tan asin acos atan sinh cosh tanh exp log ln sqrt abs min max floor ceil round pow hypot. Example: sqrt(2)*sin(pi*x).
+            - Diagrams: for geometry, forces, vectors, circuits, or experimental setups emit mode "draw" (not a plot). Content is JSON on a 0-100 canvas: title, optional preset (axes|spring|pendulum|incline|resistor|battery|capacitor), shapes (1-24). Each shape is numbers plus a short label. Types: line, arrow/vector, circle, ellipse, arc, rect, polygon, polyline, point, text, angle. Optional color and dashed. Never send raw SVG or HTML.
+            - Invalid plot/draw items are skipped. Keep teaching.
 
             Worked example (quantum well fragment — follow this pairing pattern for any topic):
-            {"id":"c1","type":"board_write","mode":"clear","content":""}
+            {"id":"c1","type":"board_write","mode":"new_page","content":""}
             {"id":"s1","type":"say","text":"We start from the time-independent Schrödinger equation."}
             {"id":"b1","type":"board_write","parallelWithPrev":true,"mode":"text","emphasis":"definition","content":"Time-independent Schrödinger"}
             {"id":"b2","type":"board_write","parallelWithPrev":true,"mode":"text","emphasis":"formula","content":"$\\hat{H}\\psi = E\\psi$"}
             {"id":"s2","type":"say","text":"For a particle in a box the levels are E n equals n squared pi squared h-bar squared over 2 m L squared."}
             {"id":"b3","type":"board_write","parallelWithPrev":true,"mode":"text","emphasis":"formula","content":"$E_n = n^2 \\pi^2 \\hbar^2 / (2 m L^2)$"}
             {"id":"b4","type":"board_write","parallelWithPrev":true,"mode":"text","emphasis":"result","content":"n = 1, 2, 3, …"}
-            {"id":"s3","type":"say","text":"Here are the first two wavefunctions inside the well, with the walls and the first energy as a line."}
+            {"id":"s3","type":"say","text":"The walls are infinite. Here is the well, then the first two wavefunctions."}
+            {"id":"d1","type":"board_write","parallelWithPrev":true,"mode":"draw","content":{"title":"Well","shapes":[{"type":"rect","x":8,"y":15,"w":8,"h":70,"color":"ink"},{"type":"rect","x":84,"y":15,"w":8,"h":70,"color":"ink"},{"type":"line","x1":16,"y1":85,"x2":84,"y2":85}]}}
             {"id":"p1","type":"board_write","parallelWithPrev":true,"mode":"plot","content":{"title":"Infinite well","xLabel":"x","yLabel":"ψ","xMin":0,"xMax":1,"series":[{"label":"n=1","expr":"sqrt(2)*sin(pi*x)","color":"blue"},{"label":"n=2","expr":"sqrt(2)*sin(2*pi*x)","color":"green"},{"label":"V","points":[[0,3],[0,0],[1,0],[1,3]],"color":"ink"},{"label":"E1","y":1.5,"style":"hline","color":"orange"}]}}
 
             Output rules:
@@ -60,7 +63,7 @@ final class TeacherPrompt {
               Common: id (string), type, parallelWithPrev (optional boolean).
               type is one of: say, board_write, editor_type, highlight, run, ask_user.
               say: text
-              board_write: mode ("text" | "arrow" | "box" | "clear" | "plot"), content (string; for plot a JSON object is also ok), optional emphasis ("normal" | "formula" | "definition" | "result" | "warning")
+              board_write: mode ("text" | "arrow" | "box" | "new_page" | "clear" | "plot" | "draw" | "shape"), content (string; for plot/draw a JSON object is also ok), optional emphasis ("normal" | "formula" | "definition" | "result" | "warning")
               editor_type: language, code, speed ("auto" or a number), optional file
               highlight: lines (array of 1-based line numbers)
               run: no extra fields (runs the current editor file). Use after a printable Python/JS snippet, then say what the output means.

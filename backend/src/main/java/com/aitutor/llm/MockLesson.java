@@ -299,12 +299,20 @@ public final class MockLesson {
                         + "{\"label\":\"V\",\"points\":[[0,3],[0,0],[1,0],[1,3]],\"color\":\"ink\"},"
                         + "{\"label\":\"E1\",\"y\":1.5,\"style\":\"hline\",\"color\":\"orange\"}]}";
         List<TutorEvent> events = new ArrayList<>();
+        String well =
+                "{\"title\":\"Well walls\",\"shapes\":["
+                        + "{\"type\":\"rect\",\"x\":8,\"y\":12,\"w\":8,\"h\":72,\"color\":\"ink\"},"
+                        + "{\"type\":\"rect\",\"x\":84,\"y\":12,\"w\":8,\"h\":72,\"color\":\"ink\"},"
+                        + "{\"type\":\"line\",\"x1\":16,\"y1\":84,\"x2\":84,\"y2\":84,\"color\":\"ink\"},"
+                        + "{\"type\":\"text\",\"x\":50,\"y\":94,\"label\":\"V=∞\"}]}";
         events.add(say("plan", "You asked for " + asked + ". I will draw the first two wavefunctions on the board."));
         events.add(board("plan-board", "text", "psi_n(x) on [0, 1]", true, "definition"));
         events.add(board("plan-eq", "text", "$\\psi_n = \\sqrt{2}\\sin(n\\pi x)$", true, "formula"));
+        events.add(board("plan-page", "new_page", "", null));
         events.add(say(
                 "plot-say",
                 "n equals 1 is the ground state. n equals 2 has a node in the middle. The walls are the potential, and the orange line is the first energy."));
+        events.add(board("well-draw", "draw", well, true));
         events.add(board("well-plot", "plot", plot, true));
         events.add(say(
                 "wrap",
@@ -562,10 +570,21 @@ public final class MockLesson {
         events.add(board("plan-1", "text", "1. Request to handler", true));
         events.add(board("plan-2", "text", "2. JSON status 200", true));
         events.add(board("plan-3", "text", "3. You add a new path", true));
-        events.add(board("arch-clear", "clear", "", null));
+        events.add(board("arch-clear", "new_page", "", null));
         events.add(say(
                 "arch",
                 "A client sends a request. A handler reads the method and path. It returns a status code and a JSON body."));
+        events.add(
+                board(
+                        "arch-draw",
+                        "draw",
+                        "{\"title\":\"Request flow\",\"shapes\":["
+                                + "{\"type\":\"rect\",\"x\":6,\"y\":28,\"w\":26,\"h\":22,\"label\":\"client\",\"color\":\"purple\"},"
+                                + "{\"type\":\"arrow\",\"x1\":34,\"y1\":39,\"x2\":46,\"y2\":39},"
+                                + "{\"type\":\"rect\",\"x\":48,\"y\":28,\"w\":28,\"h\":22,\"label\":\"handler\"},"
+                                + "{\"type\":\"arrow\",\"x1\":62,\"y1\":52,\"x2\":62,\"y2\":64},"
+                                + "{\"type\":\"rect\",\"x\":48,\"y\":66,\"w\":28,\"h\":22,\"label\":\"JSON 200\",\"color\":\"green\"}]}",
+                        true));
         events.add(board("box-req", "box", "GET /hello", true, "definition"));
         events.add(board("arrow-in", "arrow", "request -> handler", true));
         events.add(board("box-handler", "box", "handler", true));
@@ -621,7 +640,7 @@ public final class MockLesson {
         events.add(say(
                 "harder-out",
                 "200 with Hello, Mohsen. 200 with sum 5. 404 for /missing. The status line and the JSON body are the contract."));
-        events.add(board("recap-clear", "clear", "", null));
+        events.add(board("recap-clear", "new_page", "", null));
         events.add(say(
                 "recap",
                 "Recap: a request hits a path. The handler returns JSON and a status. You can add more paths the same way."));

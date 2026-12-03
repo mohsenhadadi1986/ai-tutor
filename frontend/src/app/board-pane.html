@@ -35,7 +35,47 @@
           [attr.data-current]="mark.current ? 'true' : null"
           [style.--arrow-width]="mark.arrowWidth + 'px'"
         >
-          @if (mark.mode === 'plot') {
+          @if (mark.mode === 'draw' || mark.mode === 'shape') {
+            @if (drawOf(mark.content); as drawing) {
+              <svg class="draw-svg" [attr.viewBox]="'0 0 ' + drawing.width + ' ' + drawing.height" role="img">
+                @if (drawing.title) {
+                  <text class="draw-title" [attr.x]="drawing.width / 2" y="16">{{ drawing.title }}</text>
+                }
+                @for (shape of drawing.shapes; track $index) {
+                  @if (shape.kind === 'path') {
+                    <path
+                      class="draw-path"
+                      [class.dashed]="shape.dashed"
+                      [attr.d]="shape.d"
+                      [attr.stroke]="shape.color"
+                      [attr.stroke-dasharray]="shape.dashed ? '7 6' : shape.length"
+                      [attr.stroke-dashoffset]="shape.dashed ? 0 : shape.length * (1 - shapeOpacity(mark.progress, $index, drawing.shapes.length))"
+                      [attr.opacity]="shapeOpacity(mark.progress, $index, drawing.shapes.length)"
+                    />
+                  } @else if (shape.kind === 'circle' || shape.kind === 'dot') {
+                    <circle
+                      class="draw-dot"
+                      [attr.cx]="shape.cx"
+                      [attr.cy]="shape.cy"
+                      [attr.r]="shape.r"
+                      [attr.stroke]="shape.color"
+                      [attr.fill]="shape.fill"
+                      [attr.opacity]="shapeOpacity(mark.progress, $index, drawing.shapes.length)"
+                    />
+                  }
+                  @if (shape.label) {
+                    <text
+                      class="draw-label"
+                      [attr.x]="shape.labelX"
+                      [attr.y]="shape.labelY"
+                      [attr.fill]="shape.color"
+                      [attr.opacity]="shapeOpacity(mark.progress, $index, drawing.shapes.length)"
+                    >{{ shape.label }}</text>
+                  }
+                }
+              </svg>
+            }
+          } @else if (mark.mode === 'plot') {
             @if (plotOf(mark.content); as plot) {
               <svg class="plot-svg" [attr.viewBox]="'0 0 ' + plot.width + ' ' + plot.height" role="img">
                 @if (plot.title) {
@@ -101,4 +141,39 @@
       }
     </div>
   </div>
+  <nav class="pager" aria-label="Board pages">
+    <button type="button" class="tool" (click)="prevPage()" [disabled]="viewIndex() === 0" aria-label="Previous page">
+      ←
+    </button>
+    <span class="page-indicator">{{ pageLabel() }}</span>
+    <button
+      type="button"
+      class="tool"
+      (click)="nextPage()"
+      [disabled]="viewIndex() >= pages().length - 1"
+      aria-label="Next page"
+    >
+      →
+    </button>
+    @if (!followingLive()) {
+      <button type="button" class="tool live" (click)="goLive()">Back to live</button>
+    }
+    <ol class="thumbs">
+      @for (page of pages(); track page.id; let i = $index) {
+        <li>
+          <button
+            type="button"
+            class="thumb"
+            [class.on]="i === viewIndex()"
+            [class.live]="i === pages().length - 1 && followingLive()"
+            (click)="showPage(i)"
+            [attr.aria-label]="'Page ' + (i + 1)"
+            [attr.aria-current]="i === viewIndex() ? 'page' : null"
+          >
+            {{ i + 1 }}
+          </button>
+        </li>
+      }
+    </ol>
+  </nav>
 </section>

@@ -1,4 +1,5 @@
 import { looksLikeMath } from './board-math';
+import { DRAW_HEIGHT, DRAW_WIDTH } from './board-draw';
 import { PLOT_HEIGHT, PLOT_WIDTH } from './board-plot';
 
 /** ViewBox width of the board. Text must wrap inside this. */
@@ -20,7 +21,11 @@ export const BOARD_TEXT_MAX_CHARS = 26;
 export const BOARD_BOX_MAX_CHARS = 22;
 export const BOARD_TEXT_MAX_WIDTH = BOARD_INNER_WIDTH;
 
-export type BoardMode = 'text' | 'arrow' | 'box' | 'clear' | 'plot';
+export type BoardMode = 'text' | 'arrow' | 'box' | 'clear' | 'new_page' | 'plot' | 'draw' | 'shape';
+
+export function isNewPage(mode: BoardMode | string | undefined): boolean {
+  return mode === 'clear' || mode === 'new_page';
+}
 
 export interface BoardLayout {
   lines: string[];
@@ -73,11 +78,24 @@ export function splitOutlineItems(content: string): string[] {
 }
 
 export function layoutBoardMark(mode: BoardMode, content: string): BoardLayout {
-  if (mode === 'clear') {
+  if (isNewPage(mode)) {
     return {
       lines: [],
       width: BOARD_INNER_WIDTH,
       height: 0,
+      textX: BOARD_PAD_X,
+      textBaseline: 0,
+      lineHeight: BOARD_TEXT_LINE_HEIGHT,
+      fontSize: BOARD_TEXT_SIZE,
+      arrowY: 0,
+      arrowWidth: 0,
+    };
+  }
+  if (mode === 'draw' || mode === 'shape') {
+    return {
+      lines: [],
+      width: DRAW_WIDTH,
+      height: DRAW_HEIGHT,
       textX: BOARD_PAD_X,
       textBaseline: 0,
       lineHeight: BOARD_TEXT_LINE_HEIGHT,

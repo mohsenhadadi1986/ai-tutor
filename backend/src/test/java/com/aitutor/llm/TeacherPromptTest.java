@@ -17,7 +17,9 @@ class TeacherPromptTest {
         assertTrue(system.contains("emphasis"));
         assertTrue(system.contains("formula"));
         assertTrue(system.contains("definition"));
-        assertTrue(system.contains("mode\":\"clear") || system.contains("mode:\"clear") || system.contains("mode \"clear\""));
+        assertTrue(system.contains("new_page"));
+        assertTrue(system.contains("mode \"clear\"") || system.contains("alias") || system.contains("\"clear\""));
+        assertTrue(system.contains("\"draw\"") || system.contains("mode \"draw\"") || system.contains("mode draw"));
         assertTrue(system.contains("e_n") || system.contains("schrodinger") || system.contains("schrödinger"));
         assertTrue(system.contains("parallelwithprev"));
         assertTrue(system.contains("\"plot\"") || system.contains("mode \"plot\"") || system.contains("mode plot"));
