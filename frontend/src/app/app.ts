@@ -71,7 +71,7 @@ export class App {
     () => this.session.hasContent() || this.editor.files().length > 0,
   );
   protected readonly topic = signal(
-    "I'm going to build a Java (Spring Boot) backend and an Angular frontend.",
+    'Python HTTP API: a /hello endpoint that returns JSON',
   );
   protected readonly projectId = signal('');
 

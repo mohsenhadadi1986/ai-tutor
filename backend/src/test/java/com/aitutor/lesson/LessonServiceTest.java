@@ -34,7 +34,7 @@ class LessonServiceTest {
         RecordingSocket socket = RecordingSocket.open("s1");
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
 
-        service.start(socket.session, "Spring Boot and Angular");
+        service.start(socket.session, "Python HTTP API");
         socket.awaitAskUserCount(1, 5);
         service.answer(socket.session, "the HTTP response");
         socket.awaitTerminal(5);
@@ -47,9 +47,9 @@ class LessonServiceTest {
         assertTrue(
                 socket.eventTypes()
                         .containsAll(List.of("say", "board_write", "editor_type", "highlight", "run", "ask_user")));
-        assertTrue(socket.files().contains("backend/src/main/java/com/example/demo/GreetingController.java"));
-        assertTrue(socket.files().contains("frontend/src/app/greeting.service.ts"));
-        assertTrue(socket.files().contains("examples/two_sum.py"));
+        assertTrue(socket.files().contains("examples/hello_api.py"));
+        assertTrue(socket.files().stream().noneMatch(file -> file.contains("GreetingController")));
+        assertTrue(socket.files().stream().noneMatch(file -> file.contains("two_sum")));
     }
 
     @Test
@@ -79,7 +79,7 @@ class LessonServiceTest {
     void askUserDoesNotFinishUntilTheStudentAnswers() throws Exception {
         RecordingSocket socket = RecordingSocket.open("s4");
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
-        service.start(socket.session, "Spring Boot and Angular");
+        service.start(socket.session, "Python HTTP API");
         socket.awaitAskUserCount(1, 5);
         Thread.sleep(80);
         assertTrue(socket.messageTypes().stream().noneMatch("done"::equals));
@@ -92,7 +92,7 @@ class LessonServiceTest {
     void askCancelsTheStreamAndContinuesAfterAnAnswer() throws Exception {
         RecordingSocket socket = RecordingSocket.open("s5");
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
-        service.start(socket.session, "Spring Boot and Angular");
+        service.start(socket.session, "Python HTTP API");
         socket.awaitAskUserCount(1, 5);
 
         service.ask(
@@ -100,34 +100,34 @@ class LessonServiceTest {
                 LessonSnapshot.from(mapper.readTree(
                         """
                         {
-                          "question": "why this mapping?",
-                          "lastEventId": "java-mark",
-                          "files": [{"path": "Main.java", "language": "java", "content": "class Main {}"}],
+                          "question": "why this path?",
+                          "lastEventId": "hello-mark",
+                          "files": [{"path": "examples/hello_api.py", "language": "python", "content": "print(1)"}],
                           "board": [{"mode": "text", "content": "API"}],
-                          "spoken": ["Here is a tiny controller."]
+                          "spoken": ["I will type one Python file."]
                         }
                         """)));
-        socket.awaitEventText("You asked: why this mapping?", 5);
+        socket.awaitEventText("You asked: why this path?", 5);
         socket.awaitAskUserCount(2, 5);
         service.answer(socket.session, "the HTTP response");
         socket.awaitTerminal(5);
 
         assertTrue(socket.eventIds().contains("q-ans"));
         assertTrue(socket.eventIds().contains("q-board"));
-        assertTrue(socket.eventIds().contains("py-run"));
+        assertTrue(socket.eventIds().contains("harder-run"));
         assertTrue(socket.eventIds().contains("wrap"));
-        assertTrue(socket.files().contains("examples/two_sum.py"));
+        assertTrue(socket.files().contains("examples/hello_api.py"));
     }
 
     @Test
     void reviewStreamsAHintThenAFix() throws Exception {
         RecordingSocket socket = RecordingSocket.open("s6");
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
-        service.start(socket.session, "Spring Boot and Angular");
+        service.start(socket.session, "Python HTTP API");
         socket.awaitAskUserCount(1, 5);
 
-        String tutor = com.aitutor.llm.MockLesson.twoSumPython(9);
-        String broken = tutor.replace("if need in seen:", "if False:");
+        String tutor = com.aitutor.llm.MockLesson.helloApiPython();
+        String broken = tutor.replace("if path == \"/hello\":", "if False:");
         service.review(
                 socket.session,
                 LessonSnapshot.from(mapper.readTree(
@@ -137,7 +137,7 @@ class LessonServiceTest {
                           "reason":"check",
                           "lastEventId":"check",
                           "files":[{
-                            "path":"examples/two_sum.py",
+                            "path":"examples/hello_api.py",
                             "language":"python",
                             "content":%s,
                             "tutorContent":%s

@@ -2,14 +2,17 @@ package com.aitutor.llm;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import com.aitutor.event.TutorEvent;
 import com.aitutor.lesson.LessonSnapshot;
 import com.aitutor.project.ImportedFile;
 import com.aitutor.project.StudentProject;
 
-/** Deterministic Java + Angular sample used when no LLM key is configured. */
+/** Deterministic Python HTTP-API lesson used when no LLM key is configured. */
 public final class MockLesson {
+
+    static final String HELLO_FILE = "examples/hello_api.py";
 
     private MockLesson() {}
 
@@ -73,72 +76,150 @@ public final class MockLesson {
         LessonSnapshot.LastRun lastRun = snapshot == null ? null : snapshot.lastRun();
         boolean runFailed = lastRun != null && lastRun.failed();
         String student = python == null || python.content() == null ? "" : python.content();
-        boolean wants18 = student.contains("18");
-        String fix = twoSumPython(wants18 ? 18 : 9);
-        boolean looksWorking = student.contains("if need in seen") && student.contains("seen[num]");
         boolean changed = python != null && python.changed();
+        boolean hasHello = student.contains("== \"/hello\"") || student.contains("== '/hello'");
+        boolean hasHandler = student.contains("def handle") && student.contains("def call");
+        boolean hasJson = student.contains("json.dumps");
+        boolean has404 = student.contains("404");
+        boolean didExercise = hasPath(student, "/time") || hasPath(student, "/square");
+        boolean looksWorking = hasHello && hasHandler && hasJson && has404 && !runFailed;
 
         if (python == null) {
             return reviewImported(snapshot, project);
         }
-        if (!changed && !runFailed && looksWorking) {
-            return List.of(say(
-                    "review-ok",
-                    "Your code matches the tutor version. The lookup in seen is intact. Nice work — you can run it again whenever you want."));
-        }
-        if (looksWorking && !runFailed) {
+        if (didExercise && looksWorking) {
             List<TutorEvent> events = new ArrayList<>();
             events.add(say(
                     "review-ok",
-                    "That change still finds the complement in seen. I'll run it so we can see the new output."));
-            if (wants18 && !student.equals(fix)) {
-                events.add(code("review-code", fix));
-                events.add(mark("review-mark", List.of(4, 5, 13)));
-            }
-            events.add(new TutorEvent("review-run", "run", null, null, null, null, null, null, null, null, null));
+                    "Nice work. You added a new path and kept JSON responses. I will run it so we can read the status line together."));
+            events.add(run("review-run"));
             events.add(say(
                     "review-out",
-                    wants18
-                            ? "For target 18 the pair is 7 and 11, indices [1, 2]."
-                            : "The run still prints [0, 1] for target 9."));
+                    "Look for 200 and a JSON body on your new path. Unknown paths should still print 404."));
             return List.copyOf(events);
         }
+        if (!changed && looksWorking) {
+            return List.of(say(
+                    "review-ok",
+                    "Your /hello handler still returns JSON. When you are ready, add a /time or /square path, run it, then press Check my code again."));
+        }
+        if (looksWorking && !didExercise) {
+            return List.of(
+                    say(
+                            "review-hint",
+                            "Hint first: copy the /hello branch. Add another path next to it, return 200 and a JSON object, and keep the 404 fallback for everything else."),
+                    board("review-board", "text", "Hint: new path, then 404", true));
+        }
 
-        String hint = runFailed
-                ? "The run failed. Hint first: Python is pointing at a syntax or name error. Check colons, indentation, and that two_sum still builds the seen map before it returns."
-                : "Hint first: two_sum should ask `if need in seen` before it returns. If that lookup is gone, every pair looks missing.";
-        String board = runFailed ? "Hint: traceback first" : "Hint: if need in seen";
+        String hint;
+        String board;
+        if (runFailed) {
+            hint =
+                    "The run failed. Hint first: read the traceback. Check colons, indentation, and that handle still returns status, reason, and a dict.";
+            board = "Hint: traceback first";
+        } else if (!hasHello || !hasHandler) {
+            hint =
+                    "Hint first: keep a handle function that checks the path. /hello should return 200 and a JSON message.";
+            board = "Hint: path == /hello";
+        } else if (!has404) {
+            hint =
+                    "Hint first: after the known paths, return 404 with a JSON error so unknown URLs are not silent.";
+            board = "Hint: fallback 404";
+        } else {
+            hint =
+                    "Hint first: call() should print the GET path, the status, then json.dumps of the body, so the terminal shows a real HTTP-style response.";
+            board = "Hint: print status + JSON";
+        }
         List<TutorEvent> events = new ArrayList<>();
         events.add(say("review-hint", hint));
-        events.add(new TutorEvent(
-                "review-board", "board_write", true, null, "text", board, null, null, null, null, null));
+        events.add(board("review-board", "text", board, true));
         events.add(say(
                 "review-fix-say",
-                "Here is the fix. Watch the seen lookup, then we will run it again."));
-        events.add(code("review-code", fix));
-        events.add(mark("review-mark", List.of(4, 5, 8)));
-        events.add(new TutorEvent("review-run", "run", null, null, null, null, null, null, null, null, null));
+                "Here is the working /hello API again. Watch the path check, then we will run it."));
+        events.add(code("review-code", helloApiPython()));
+        events.add(mark("review-mark", List.of(13, 14, 15, 25)));
+        events.add(run("review-run"));
         events.add(say(
                 "review-out",
-                wants18
-                        ? "Fixed. For [2, 7, 11, 15] and 18 the indices are [1, 2]."
-                        : "Fixed. For [2, 7, 11, 15] and 9 the indices are [0, 1]."));
+                "Fixed. GET /hello prints 200 OK and a JSON message. Unknown paths print 404."));
         return List.copyOf(events);
     }
 
-    public static String twoSumPython(int target) {
-        return "def two_sum(nums, target):\n"
-                + "    seen = {}\n"
-                + "    for i, num in enumerate(nums):\n"
-                + "        need = target - num\n"
-                + "        if need in seen:\n"
-                + "            return [seen[need], i]\n"
-                + "        seen[num] = i\n"
-                + "    return []\n"
-                + "\n"
-                + "print(two_sum([2, 7, 11, 15], "
-                + target
-                + "))\n";
+    public static String helloApiIntroPython() {
+        return """
+                import json
+                from urllib.parse import urlparse
+
+
+                def handle(method, raw_path):
+                    parsed = urlparse(raw_path)
+                    path = parsed.path
+
+                    if method != "GET":
+                        return 405, "Method Not Allowed", {"error": "use GET"}
+
+                    if path == "/hello":
+                        return 200, "OK", {"message": "Hello, world!"}
+
+                    return 404, "Not Found", {"error": "unknown path"}
+
+
+                def call(path):
+                    status, reason, payload = handle("GET", path)
+                    print(f"GET {path}")
+                    print(f"-> {status} {reason}")
+                    print(json.dumps(payload))
+                    print()
+
+
+                print("Calling the /hello endpoint:")
+                call("/hello")
+                """;
+    }
+
+    public static String helloApiPython() {
+        return """
+                import json
+                from urllib.parse import parse_qs, urlparse
+
+
+                def handle(method, raw_path):
+                    parsed = urlparse(raw_path)
+                    path = parsed.path
+                    query = parse_qs(parsed.query)
+
+                    if method != "GET":
+                        return 405, "Method Not Allowed", {"error": "use GET"}
+
+                    if path == "/hello":
+                        name = query.get("name", ["world"])[0]
+                        return 200, "OK", {"message": f"Hello, {name}!"}
+
+                    if path == "/add":
+                        try:
+                            a = int(query.get("a", ["0"])[0])
+                            b = int(query.get("b", ["0"])[0])
+                        except ValueError:
+                            return 400, "Bad Request", {"error": "a and b must be integers"}
+                        return 200, "OK", {"sum": a + b}
+
+                    return 404, "Not Found", {"error": "unknown path"}
+
+
+                def call(path):
+                    status, reason, payload = handle("GET", path)
+                    print(f"GET {path}")
+                    print(f"-> {status} {reason}")
+                    print(json.dumps(payload))
+                    print()
+
+
+                print("Calling /hello, a name query, /add, and a missing path:")
+                call("/hello")
+                call("/hello?name=Mohsen")
+                call("/add?a=2&b=3")
+                call("/missing")
+                """;
     }
 
     private static LessonSnapshot.FileSnap pythonFile(LessonSnapshot snapshot) {
@@ -156,9 +237,13 @@ public final class MockLesson {
         return null;
     }
 
+    private static boolean hasPath(String source, String path) {
+        return source.contains("\"" + path + "\"") || source.contains("'" + path + "'");
+    }
+
     private static TutorEvent code(String id, String python) {
         return new TutorEvent(
-                id, "editor_type", null, null, null, null, "python", python, 80, null, "examples/two_sum.py");
+                id, "editor_type", null, null, null, null, "python", python, 80, null, HELLO_FILE);
     }
 
     private static TutorEvent mark(String id, List<Integer> lines) {
@@ -169,6 +254,14 @@ public final class MockLesson {
         return new TutorEvent(id, "say", null, text, null, null, null, null, null, null, null);
     }
 
+    private static TutorEvent board(String id, String mode, String content, Boolean parallel) {
+        return new TutorEvent(id, "board_write", parallel, null, mode, content, null, null, null, null, null);
+    }
+
+    private static TutorEvent run(String id) {
+        return new TutorEvent(id, "run", null, null, null, null, null, null, null, null, null);
+    }
+
     public static List<TutorEvent> projectLesson(String topic) {
         return projectLesson(topic, null);
     }
@@ -177,7 +270,7 @@ public final class MockLesson {
         if (project != null && project.present()) {
             return importedProjectLesson(topic, project);
         }
-        return sampleStackLesson(topic);
+        return pythonHttpLesson(topic);
     }
 
     private static List<TutorEvent> importedProjectLesson(String topic, StudentProject project) {
@@ -421,240 +514,107 @@ public final class MockLesson {
         return text.length() <= max ? text : text.substring(0, max);
     }
 
-    private static List<TutorEvent> sampleStackLesson(String topic) {
-        String asked = topic == null || topic.isBlank() ? "a small full-stack app" : topic.strip();
-        String controller =
-                """
-                package com.example.demo;
+    private static List<TutorEvent> pythonHttpLesson(String topic) {
+        String asked = topic == null || topic.isBlank() ? "a tiny HTTP API" : topic.strip();
+        String goal = asked.replaceAll("[.]+$", "");
+        List<TutorEvent> events = new ArrayList<>();
+        events.add(say("plan", openingLine(goal)));
+        events.add(board("plan-board", "text", "HTTP API outline", true));
+        events.add(board("plan-1", "text", "1. Request to handler", true));
+        events.add(board("plan-2", "text", "2. JSON status 200", true));
+        events.add(board("plan-3", "text", "3. You add a new path", true));
+        events.add(say(
+                "arch",
+                "A client sends a request. A handler reads the method and path. It returns a status code and a JSON body."));
+        events.add(board("box-req", "box", "GET /hello", true));
+        events.add(board("arrow-in", "arrow", "request -> handler", true));
+        events.add(board("box-handler", "box", "handler", true));
+        events.add(board("arrow-out", "arrow", "handler -> JSON", true));
+        events.add(board("box-json", "box", "JSON 200", true));
+        events.add(say(
+                "basics",
+                "Four pieces: the HTTP method, the path, the status code, and JSON. GET /hello should come back 200 with a message."));
+        events.add(board("basics-method", "text", "method: GET", true));
+        events.add(board("basics-path", "text", "path: /hello", true));
+        events.add(board("basics-status", "text", "status: 200 OK", true));
+        events.add(board("basics-json", "text", "body: JSON", true));
+        events.add(say(
+                "hello-intro",
+                "I will type one Python file. handle looks at the path. call prints the status and JSON so we can see the response."));
+        events.add(new TutorEvent(
+                "hello-code",
+                "editor_type",
+                true,
+                null,
+                null,
+                null,
+                "python",
+                helloApiIntroPython(),
+                "auto",
+                null,
+                HELLO_FILE));
+        events.add(mark("hello-mark", List.of(12, 13, 21, 22)));
+        events.add(run("hello-run"));
+        events.add(say(
+                "hello-out",
+                "The terminal shows GET /hello, then 200 OK, then a JSON message. That is the response for a successful endpoint."));
+        events.add(say(
+                "harder-intro",
+                "Next we read a query string. /hello?name=Mohsen should greet Mohsen. /add?a=2&b=3 should return a sum. Unknown paths stay 404."));
+        events.add(new TutorEvent(
+                "harder-code",
+                "editor_type",
+                true,
+                null,
+                null,
+                null,
+                "python",
+                helloApiPython(),
+                "auto",
+                null,
+                HELLO_FILE));
+        events.add(mark("harder-mark", List.of(14, 15, 17, 23, 25)));
+        events.add(run("harder-run"));
+        events.add(say(
+                "harder-out",
+                "200 with Hello, Mohsen. 200 with sum 5. 404 for /missing. The status line and the JSON body are the contract."));
+        events.add(say(
+                "recap",
+                "Recap: a request hits a path. The handler returns JSON and a status. You can add more paths the same way."));
+        events.add(board("recap-board", "text", "Recap", true));
+        events.add(board("recap-1", "text", "GET path status JSON", true));
+        events.add(board("recap-2", "text", "You add /time or /square", true));
+        events.add(new TutorEvent(
+                "check",
+                "ask_user",
+                null,
+                "Now you try: add a /time endpoint or /square?n=4, keep JSON, and return 404 for unknown paths. Run it, then press Check my code. I will hint first. I will not dump a full solution.",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null));
+        events.add(say(
+                "wrap",
+                "That is the check-in. Keep going on hello_api.py. Check my code gives a hint if you get stuck."));
+        return List.copyOf(events);
+    }
 
-                import org.springframework.web.bind.annotation.GetMapping;
-                import org.springframework.web.bind.annotation.RequestMapping;
-                import org.springframework.web.bind.annotation.RestController;
+    private static String openingLine(String goal) {
+        if (looksLikeJavaStack(goal)) {
+            return "You asked for this: "
+                    + goal
+                    + ". Spring is the same idea: a path, a handler, JSON. This classroom runs Python, so we will build a tiny /hello endpoint you can actually run.";
+        }
+        return "You asked for this: "
+                + goal
+                + ". By the end you will have a /hello endpoint that returns JSON, then we will add a query parameter and you will try a new path.";
+    }
 
-                @RestController
-                @RequestMapping("/api/greetings")
-                class GreetingController {
-                    @GetMapping
-                    Greeting hello() {
-                        return new Greeting("Hello from Spring");
-                    }
-                }
-
-                record Greeting(String message) {}
-                """;
-        String python = twoSumPython(9);
-        String service =
-                """
-                import { HttpClient } from '@angular/common/http';
-                import { Injectable } from '@angular/core';
-
-                @Injectable({ providedIn: 'root' })
-                export class GreetingService {
-                  constructor(private readonly http: HttpClient) {}
-
-                  load() {
-                    return this.http.get<{ message: string }>('/api/greetings');
-                  }
-                }
-                """;
-        return List.of(
-                new TutorEvent(
-                        "plan",
-                        "say",
-                        null,
-                        "You asked for this: "
-                                + asked.replaceAll("[.]+$", "")
-                                + ". We will treat it as a project, not a puzzle. First a plan, then architecture on the board, then a Spring API, then the Angular client.",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "plan-board",
-                        "board_write",
-                        true,
-                        null,
-                        "text",
-                        "Lesson Outline 1. Architecture & Request Flow 2. Spring Boot Project Setup 3. Angular Client",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "arch",
-                        "say",
-                        null,
-                        "The browser runs Angular. It sends HTTP JSON to a Spring Boot controller. The controller is a thin HTTP layer. It returns a greeting record. Keep the UI and the API on opposite sides of that arrow.",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "box-ui",
-                        "board_write",
-                        true,
-                        null,
-                        "box",
-                        "Angular frontend (port 4200) HttpClient JSON",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "arrow",
-                        "board_write",
-                        true,
-                        null,
-                        "arrow",
-                        "Spring Boot (port 8080) <---> Angular (port 4200) REST API: GET/POST/PUT/DELETE",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "box-api",
-                        "board_write",
-                        true,
-                        null,
-                        "box",
-                        "Spring Boot REST layer (port 8080) GreetingController",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "java-intro",
-                        "say",
-                        null,
-                        "Here is a tiny controller. One mapping, one record. Notice the path and the return type. I will type it in Java, then highlight the mapping.",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "java-code",
-                        "editor_type",
-                        true,
-                        null,
-                        null,
-                        null,
-                        "java",
-                        controller,
-                        "auto",
-                        null,
-                        "backend/src/main/java/com/example/demo/GreetingController.java"),
-                new TutorEvent(
-                        "java-mark",
-                        "highlight",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        List.of(8, 10, 12),
-                        null),
-                new TutorEvent(
-                        "ts-intro",
-                        "say",
-                        null,
-                        "Switch files. The Angular service injects HttpClient and calls that same path. The type of the JSON matches the Java record.",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "ts-code",
-                        "editor_type",
-                        true,
-                        null,
-                        null,
-                        null,
-                        "typescript",
-                        service,
-                        "auto",
-                        null,
-                        "frontend/src/app/greeting.service.ts"),
-                new TutorEvent(
-                        "ts-mark",
-                        "highlight",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        List.of(8, 11),
-                        null),
-                new TutorEvent(
-                        "py-intro",
-                        "say",
-                        null,
-                        "Spring and Angular cannot run in this browser. Here is Two Sum in Python, a self-contained snippet. I will run it so you can see the indices.",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "py-code",
-                        "editor_type",
-                        true,
-                        null,
-                        null,
-                        null,
-                        "python",
-                        python,
-                        "auto",
-                        null,
-                        "examples/two_sum.py"),
-                new TutorEvent("py-run", "run", null, null, null, null, null, null, null, null, null),
-                new TutorEvent(
-                        "py-out",
-                        "say",
-                        null,
-                        "The run printed [0, 1]. Index 0 is 2 and index 1 is 7, and they add up to 9.",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                new TutorEvent(
-                        "check",
-                        "ask_user",
-                        null,
-                        "Now you try: edit two_sum — break the seen lookup, or change the target to 18 — then press Check my code. I will hint first, then we can fix it together.",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null),
-                say(
-                        "wrap",
-                        "That is the check-in. The HTTP call fails first; TypeScript still compiles. Next time we can go deeper on the contract."));
+    private static boolean looksLikeJavaStack(String topic) {
+        String text = topic.toLowerCase(Locale.ROOT);
+        return text.contains("java") || text.contains("spring") || text.contains("angular");
     }
 }
