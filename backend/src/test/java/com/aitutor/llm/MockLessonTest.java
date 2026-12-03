@@ -43,6 +43,14 @@ class MockLessonTest {
     }
 
     @Test
+    void plotTopicDrawsWavefunctionsOnTheBoard() {
+        List<TutorEvent> events = MockLesson.projectLesson("draw a graph of psi_n(x)");
+        assertTrue(events.stream().anyMatch(event -> "plot".equals(event.mode())));
+        assertTrue(events.stream().anyMatch(event -> event.content() != null && event.content().contains("sin(pi*x)")));
+        assertTrue(events.stream().noneMatch(event -> MockLesson.HELLO_FILE.equals(event.file())));
+    }
+
+    @Test
     void javaTopicStillTeachesTheRunnablePythonApi() {
         List<TutorEvent> events = MockLesson.projectLesson("Spring Boot and Angular");
         assertTrue(events.getFirst().text().contains("Spring Boot and Angular"));

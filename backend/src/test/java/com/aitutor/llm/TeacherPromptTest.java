@@ -1,5 +1,6 @@
 package com.aitutor.llm;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -9,11 +10,20 @@ import org.junit.jupiter.api.Test;
 class TeacherPromptTest {
 
     @Test
-    void asksForShortSeparateBoardWrites() {
+    void asksToTeachOnTheBoardWithFormulasAndEmphasis() {
         String system = TeacherPrompt.SYSTEM.toLowerCase();
-        assertTrue(system.contains("one item each") || system.contains("one short line"));
-        assertTrue(system.contains("under 40 characters"));
-        assertTrue(system.contains("never cram"));
+        assertTrue(system.contains("never headings-only") || system.contains("headings-only"));
+        assertTrue(system.contains("never cram") || system.contains("do not cram"));
+        assertTrue(system.contains("emphasis"));
+        assertTrue(system.contains("formula"));
+        assertTrue(system.contains("definition"));
+        assertTrue(system.contains("mode\":\"clear") || system.contains("mode:\"clear") || system.contains("mode \"clear\""));
+        assertTrue(system.contains("e_n") || system.contains("schrodinger") || system.contains("schrödinger"));
+        assertTrue(system.contains("parallelwithprev"));
+        assertTrue(system.contains("\"plot\"") || system.contains("mode \"plot\"") || system.contains("mode plot"));
+        assertTrue(system.contains("wavefunction") || system.contains("graph/plot") || system.contains("draw a graph"));
+        assertTrue(system.contains("sqrt(2)*sin"));
+        assertFalse(system.contains("under 40 characters"));
     }
 
     @Test

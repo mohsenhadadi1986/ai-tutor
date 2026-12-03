@@ -120,4 +120,47 @@ describe('BoardService', () => {
     expect(board.marks()[1].mode).toBe('box');
     expect(board.marks()[1].top).toBeGreaterThan(board.marks()[0].top);
   });
+
+  it('restore applies a later clear as a section break', () => {
+    const board = new BoardService();
+    board.restore([
+      { mode: 'text', content: 'Old' },
+      { mode: 'clear', content: '' },
+      { mode: 'text', content: 'New' },
+    ]);
+    expect(board.marks()).toHaveLength(1);
+    expect(board.marks()[0].content).toBe('New');
+  });
+
+  it('clears the board on clear mode and keeps later writes', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const first = board.write('text', 'Old', 80);
+    await vi.advanceTimersByTimeAsync(80);
+    await first;
+    await board.write('clear', '', 0);
+    expect(board.marks()).toHaveLength(0);
+    const second = board.write('text', 'New', 80);
+    await vi.advanceTimersByTimeAsync(80);
+    await second;
+    expect(board.marks()).toHaveLength(1);
+    expect(board.marks()[0].content).toBe('New');
+  });
+
+  it('marks the current item and can join a parallel group', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const first = board.write('text', 'One', 80, { emphasis: 'definition' });
+    await vi.advanceTimersByTimeAsync(80);
+    await first;
+    const second = board.write('text', 'Two', 80, { joinCurrent: true, emphasis: 'formula' });
+    await vi.advanceTimersByTimeAsync(80);
+    await second;
+    expect(board.marks()[0].current).toBe(true);
+    expect(board.marks()[1].current).toBe(true);
+    expect(board.marks()[0].emphasis).toBe('definition');
+    expect(board.marks()[1].emphasis).toBe('formula');
+    board.clearCurrent();
+    expect(board.marks().every((mark) => !mark.current)).toBe(true);
+  });
 });

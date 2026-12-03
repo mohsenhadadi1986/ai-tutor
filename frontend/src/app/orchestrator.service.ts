@@ -1,6 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 import { AudioService } from './audio.service';
+import { normalizeEmphasis } from './board-math';
 import { BoardMode, BoardService } from './board.service';
+import { boardWriteDuration } from './board-text';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
 import { LessonFile, lessonFilePath, upsertFile } from './lesson-files';
@@ -25,6 +27,7 @@ export class OrchestratorService {
   private userReply: (() => void) | null = null;
   private replayMode = false;
   private silentReplay = false;
+  private boardWriteChain: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly audio: AudioService,
@@ -110,10 +113,14 @@ export class OrchestratorService {
     this.editor.restore(restored);
     const notes = events
       .filter((event) => event.type === 'board_write')
-      .map((event) => ({ mode: (event.mode ?? 'text') as BoardMode, content: event.content ?? '' }));
+      .map((event) => ({
+        mode: (event.mode ?? 'text') as BoardMode,
+        content: event.content ?? '',
+        emphasis: normalizeEmphasis(event.emphasis),
+      }));
     this.board.restore(notes);
     for (const note of notes) {
-      this.session.recordBoard(note.mode, note.content);
+      this.session.recordBoard(note.mode, note.content, note.emphasis);
     }
     let lastSpeech = '';
     for (const event of events) {
@@ -147,6 +154,7 @@ export class OrchestratorService {
     this.activeGroup = false;
     this.replayMode = false;
     this.silentReplay = false;
+    this.boardWriteChain = Promise.resolve();
     this.waitingForUser.set(false);
     this.pausedForStudent.set(false);
     const reply = this.userReply;
@@ -257,6 +265,9 @@ export class OrchestratorService {
   }
 
   private startEvent(event: TutorEvent): void {
+    if (!event.parallelWithPrev) {
+      this.board.clearCurrent();
+    }
     this.lastEventId.set(event.id);
     if (event.type === 'ask_user') {
       const text = event.text ?? '';
@@ -299,8 +310,19 @@ export class OrchestratorService {
     }
     if (event.type === 'board_write') {
       const mode: BoardMode = event.mode ?? 'text';
-      this.session.recordBoard(mode, event.content ?? '');
-      this.currentTasks.push(this.board.write(mode, event.content ?? '', this.speechMs ?? 1400));
+      const emphasis = normalizeEmphasis(event.emphasis);
+      const content = event.content ?? '';
+      this.session.recordBoard(mode, content, emphasis);
+      const duration =
+        mode === 'plot'
+          ? Math.min(2200, Math.max(1400, this.speechMs ?? 1600))
+          : boardWriteDuration(content, this.speechMs);
+      const write = this.boardWriteChain.then(() => this.board.write(mode, content, duration, { emphasis }));
+      this.boardWriteChain = write.then(
+        () => undefined,
+        () => undefined,
+      );
+      this.currentTasks.push(write);
       return;
     }
     if (event.type === 'run') {

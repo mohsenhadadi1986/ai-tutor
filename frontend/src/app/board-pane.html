@@ -24,65 +24,81 @@
     </button>
   </div>
   <div #scroller class="scroller">
-    <svg
-      [attr.viewBox]="'0 0 ' + viewWidth + ' ' + height()"
-      [style.aspect-ratio]="viewWidth + ' / ' + height()"
-      preserveAspectRatio="xMinYMin meet"
-      role="img"
-    >
-      <defs>
-        <clipPath [attr.id]="'board-clip'">
-          <rect x="0" y="0" [attr.width]="viewWidth" [attr.height]="height()" />
-        </clipPath>
-        <marker id="board-arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
-          <path d="M0,0 L7,3 L0,6 Z" />
-        </marker>
-      </defs>
-      <g clip-path="url(#board-clip)">
-        @for (mark of marks(); track mark.id) {
-          @switch (mark.mode) {
-            @case ('text') {
-              <text class="hand" [attr.x]="mark.textX" [attr.y]="mark.top + mark.textBaseline">
-                @for (line of mark.revealedLines; track $index) {
-                  <tspan [attr.x]="mark.textX" [attr.dy]="$index === 0 ? 0 : mark.lineHeight">{{ line }}</tspan>
+    <div class="paper">
+      @for (mark of marks(); track mark.id) {
+        <article
+          class="mark"
+          [class.current]="mark.current"
+          [class.math]="mark.math"
+          [attr.data-mode]="mark.mode"
+          [attr.data-emphasis]="mark.emphasis"
+          [attr.data-current]="mark.current ? 'true' : null"
+          [style.--arrow-width]="mark.arrowWidth + 'px'"
+        >
+          @if (mark.mode === 'plot') {
+            @if (plotOf(mark.content); as plot) {
+              <svg class="plot-svg" [attr.viewBox]="'0 0 ' + plot.width + ' ' + plot.height" role="img">
+                @if (plot.title) {
+                  <text class="plot-title" [attr.x]="plot.width / 2" y="16">{{ plot.title }}</text>
                 }
-              </text>
+                @for (line of plot.grid; track $index) {
+                  <line class="plot-grid" [attr.x1]="line.x1" [attr.y1]="line.y1" [attr.x2]="line.x2" [attr.y2]="line.y2" />
+                }
+                <line class="plot-axis" [attr.x1]="plot.axisX.x1" [attr.y1]="plot.axisX.y1" [attr.x2]="plot.axisX.x2" [attr.y2]="plot.axisX.y2" />
+                <line class="plot-axis" [attr.x1]="plot.axisY.x1" [attr.y1]="plot.axisY.y1" [attr.x2]="plot.axisY.x2" [attr.y2]="plot.axisY.y2" />
+                @for (tick of plot.ticks; track $index) {
+                  <text class="plot-tick" [class.y]="tick.axis === 'y'" [attr.x]="tick.x" [attr.y]="tick.y">{{ tick.label }}</text>
+                }
+                @if (plot.xLabel) {
+                  <text class="plot-axis-label" [attr.x]="plot.plotX + plot.plotW / 2" [attr.y]="plot.height - 6">{{ plot.xLabel }}</text>
+                }
+                @if (plot.yLabel) {
+                  <text
+                    class="plot-axis-label"
+                    [attr.transform]="'rotate(-90 12 ' + (plot.plotY + plot.plotH / 2) + ')'"
+                    x="12"
+                    [attr.y]="plot.plotY + plot.plotH / 2"
+                  >{{ plot.yLabel }}</text>
+                }
+                @for (curve of plot.curves; track $index) {
+                  <path
+                    class="plot-curve"
+                    [attr.d]="curve.d"
+                    [attr.stroke]="curve.color"
+                    [attr.stroke-dasharray]="curve.length"
+                    [attr.stroke-dashoffset]="curve.length * (1 - mark.progress)"
+                  />
+                  @for (dot of curve.dots; track $index) {
+                    <circle class="plot-dot" [attr.cx]="dot.x" [attr.cy]="dot.y" r="3" [attr.fill]="curve.color" [attr.opacity]="mark.progress" />
+                  }
+                }
+              </svg>
+              <ul class="plot-legend">
+                @for (curve of plot.curves; track $index) {
+                  @if (curve.label) {
+                    <li [style.color]="curve.color">{{ curve.label }}</li>
+                  }
+                }
+              </ul>
             }
-            @case ('box') {
-              <rect
-                class="stroke"
-                [attr.x]="padX"
-                [attr.y]="mark.top"
-                [attr.width]="mark.width"
-                [attr.height]="mark.height"
-                rx="8"
-                [attr.stroke-dasharray]="2 * (mark.width + mark.height)"
-                [attr.stroke-dashoffset]="2 * (mark.width + mark.height) * (1 - mark.progress)"
-              />
-              <text class="label-ink" [attr.x]="mark.textX" [attr.y]="mark.top + mark.textBaseline">
-                @for (line of mark.revealedLines; track $index) {
-                  <tspan [attr.x]="mark.textX" [attr.dy]="$index === 0 ? 0 : mark.lineHeight">{{ line }}</tspan>
-                }
-              </text>
-            }
-            @case ('arrow') {
-              <text class="label-ink" [attr.x]="mark.textX" [attr.y]="mark.top + mark.textBaseline">
-                @for (line of mark.revealedLines; track $index) {
-                  <tspan [attr.x]="mark.textX" [attr.dy]="$index === 0 ? 0 : mark.lineHeight">{{ line }}</tspan>
-                }
-              </text>
-              <line
-                class="stroke"
-                [attr.x1]="padX"
-                [attr.y1]="mark.top + mark.arrowY"
-                [attr.x2]="padX + mark.arrowWidth * mark.progress"
-                [attr.y2]="mark.top + mark.arrowY"
-                marker-end="url(#board-arrow)"
-              />
+          } @else if (mark.math) {
+            <div
+              class="formula"
+              [class.ready]="mark.progress > 0.22"
+              [innerHTML]="mathHtml(mark.id)"
+            ></div>
+          } @else {
+            <div class="copy">
+              @for (line of mark.revealedLines; track $index) {
+                <p class="hand-line">{{ line }}</p>
+              }
+            </div>
+            @if (mark.mode === 'arrow') {
+              <div class="shaft" [style.transform]="'scaleX(' + mark.progress + ')'"></div>
             }
           }
-        }
-      </g>
-    </svg>
+        </article>
+      }
+    </div>
   </div>
 </section>

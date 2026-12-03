@@ -127,7 +127,7 @@ public record LessonSnapshot(
                 continue;
             }
             String mode = text(item, "mode");
-            notes.add(new BoardSnap(mode.isEmpty() ? "text" : mode, clip(content, 200)));
+            notes.add(new BoardSnap(mode.isEmpty() ? "text" : mode, clip(content, 500)));
             if (notes.size() >= 16) {
                 break;
             }

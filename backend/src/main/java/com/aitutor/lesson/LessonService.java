@@ -124,8 +124,9 @@ public class LessonService {
 
     private void generate(WebSocketSession socket, SessionState state, StreamCancel cancel, LessonSnapshot snapshot) {
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
+        EventGroupBuffer groups = new EventGroupBuffer();
         try {
-            LlmProvider.ChunkConsumer chunks = chunk -> emit(socket, state, cancel, parser.push(chunk));
+            LlmProvider.ChunkConsumer chunks = chunk -> emit(socket, state, cancel, groups.accept(parser.push(chunk)));
             StudentProject project = state.project();
             if (snapshot != null && snapshot.hasReview()) {
                 llm.review(state.topic(), snapshot, project, cancel, chunks);
@@ -134,7 +135,8 @@ public class LessonService {
             } else {
                 llm.stream(state.topic(), project, cancel, chunks);
             }
-            emit(socket, state, cancel, parser.finish());
+            emit(socket, state, cancel, groups.accept(parser.finish()));
+            emit(socket, state, cancel, groups.finish());
             if (!cancel.get()) {
                 send(socket, Map.of("type", "done"));
             }

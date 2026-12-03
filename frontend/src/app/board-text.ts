@@ -1,3 +1,6 @@
+import { looksLikeMath } from './board-math';
+import { PLOT_HEIGHT, PLOT_WIDTH } from './board-plot';
+
 /** ViewBox width of the board. Text must wrap inside this. */
 export const BOARD_VIEW_WIDTH = 640;
 export const BOARD_PAD_X = 24;
@@ -6,7 +9,7 @@ export const BOARD_TEXT_SIZE = 28;
 export const BOARD_LABEL_SIZE = 20;
 export const BOARD_TEXT_LINE_HEIGHT = 34;
 export const BOARD_BOX_LINE_HEIGHT = 24;
-export const BOARD_MARK_GAP = 20;
+export const BOARD_MARK_GAP = 18;
 export const BOARD_BOX_PAD_X = 16;
 export const BOARD_BOX_PAD_Y = 14;
 export const BOARD_ARROW_GAP = 10;
@@ -17,7 +20,7 @@ export const BOARD_TEXT_MAX_CHARS = 26;
 export const BOARD_BOX_MAX_CHARS = 22;
 export const BOARD_TEXT_MAX_WIDTH = BOARD_INNER_WIDTH;
 
-export type BoardMode = 'text' | 'arrow' | 'box';
+export type BoardMode = 'text' | 'arrow' | 'box' | 'clear' | 'plot';
 
 export interface BoardLayout {
   lines: string[];
@@ -70,6 +73,45 @@ export function splitOutlineItems(content: string): string[] {
 }
 
 export function layoutBoardMark(mode: BoardMode, content: string): BoardLayout {
+  if (mode === 'clear') {
+    return {
+      lines: [],
+      width: BOARD_INNER_WIDTH,
+      height: 0,
+      textX: BOARD_PAD_X,
+      textBaseline: 0,
+      lineHeight: BOARD_TEXT_LINE_HEIGHT,
+      fontSize: BOARD_TEXT_SIZE,
+      arrowY: 0,
+      arrowWidth: 0,
+    };
+  }
+  if (mode === 'plot') {
+    return {
+      lines: [],
+      width: PLOT_WIDTH,
+      height: PLOT_HEIGHT,
+      textX: BOARD_PAD_X,
+      textBaseline: 0,
+      lineHeight: BOARD_TEXT_LINE_HEIGHT,
+      fontSize: BOARD_TEXT_SIZE,
+      arrowY: 0,
+      arrowWidth: 0,
+    };
+  }
+  if (mode === 'text' && looksLikeMath(content)) {
+    return {
+      lines: [content],
+      width: BOARD_INNER_WIDTH,
+      height: Math.max(BOARD_TEXT_LINE_HEIGHT, 48),
+      textX: BOARD_PAD_X,
+      textBaseline: BOARD_TEXT_SIZE * 0.82,
+      lineHeight: BOARD_TEXT_LINE_HEIGHT,
+      fontSize: BOARD_TEXT_SIZE,
+      arrowY: 0,
+      arrowWidth: 0,
+    };
+  }
   if (mode === 'box') {
     const fontSize = BOARD_LABEL_SIZE;
     const lineHeight = BOARD_BOX_LINE_HEIGHT;
@@ -165,10 +207,30 @@ function splitList(chunk: string): string[] {
   if (!trimmed) {
     return [];
   }
+  if (keepTogether(trimmed)) {
+    return [trimmed];
+  }
   return trimmed
     .split(/\s+(?=(?:[1-9]\d?[.)]\s+|[-•*]\s+))/)
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
+}
+
+function keepTogether(chunk: string): boolean {
+  if (!looksLikeMath(chunk)) {
+    return false;
+  }
+  const marks = chunk.match(/(?:^|\s)(?:[1-9]\d?[.)]\s+|[-•*]\s+)/g);
+  return (marks?.length ?? 0) < 2;
+}
+
+export function boardWriteDuration(content: string, speechMs: number | null): number {
+  const chars = Math.max(1, (content ?? '').trim().length);
+  const readable = Math.min(3600, Math.max(900, 420 + chars * 48));
+  if (speechMs && speechMs > 0) {
+    return Math.min(3600, Math.max(readable, Math.min(speechMs, readable + 600)));
+  }
+  return readable;
 }
 
 function wrapLine(text: string, maxWidth: number, fontSize: number): string[] {

@@ -43,6 +43,7 @@ describe('OrchestratorService', () => {
     stop: ReturnType<typeof vi.fn>;
     clear: ReturnType<typeof vi.fn>;
     restore: ReturnType<typeof vi.fn>;
+    clearCurrent: ReturnType<typeof vi.fn>;
   };
   let runs: Gate[];
   let runner: {
@@ -92,6 +93,7 @@ describe('OrchestratorService', () => {
       stop: vi.fn(),
       clear: vi.fn(),
       restore: vi.fn(),
+      clearCurrent: vi.fn(),
     };
     runs = [];
     runner = {
@@ -167,7 +169,13 @@ describe('OrchestratorService', () => {
     ]);
 
     expect(said).toEqual(['Hello']);
-    expect(board.write).toHaveBeenCalledWith('text', 'map', 1000);
+    await flush();
+    expect(board.write).toHaveBeenCalledWith(
+      'text',
+      'map',
+      1000,
+      expect.objectContaining({ emphasis: 'normal' }),
+    );
     expect(speech[0]).toBeDefined();
 
     speech[0].resolve();
@@ -409,7 +417,7 @@ describe('OrchestratorService', () => {
     expect(editor.restore).toHaveBeenCalledWith([
       { path: 'main.py', language: 'python', content: 'print(2)', tutorContent: 'print(1)' },
     ]);
-    expect(board.restore).toHaveBeenCalledWith([{ mode: 'text', content: 'API' }]);
+    expect(board.restore).toHaveBeenCalledWith([{ mode: 'text', content: 'API', emphasis: 'normal' }]);
     expect(service.transcript()).toBe('Hello');
     expect(service.lastEventId()).toBe('3');
     expect(service.playing()).toBe(false);
