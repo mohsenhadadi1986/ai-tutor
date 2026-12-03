@@ -173,8 +173,10 @@ describe('App', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Lesson');
+    expect(compiled.querySelector('h1')?.textContent).toContain('AI Tutor');
     expect(compiled.querySelector('input')?.placeholder).toBe('What do you want to learn?');
+    expect(compiled.querySelector('[aria-label="Library"]')).toBeTruthy();
+    expect(compiled.querySelector('[aria-label="Settings"]')).toBeTruthy();
     expect(compiled.textContent).toContain('My lessons');
     expect(compiled.textContent).toContain('Use my project');
     expect(compiled.querySelector('.turn')?.textContent).toContain('Ready');
@@ -362,5 +364,47 @@ describe('App', () => {
     await fixture.whenStable();
     expect(prepareAsk).toHaveBeenCalled();
     expect(ask).toHaveBeenCalledWith('why this mapping?');
+  });
+
+  it('opens the settings menu and library drawer', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const settings = fixture.nativeElement.querySelector('[aria-label="Settings"]') as HTMLButtonElement;
+    settings.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#settings')?.classList.contains('open')).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Theme');
+    const library = fixture.nativeElement.querySelector('[aria-label="Library"]') as HTMLButtonElement;
+    library.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#library')?.classList.contains('open')).toBe(true);
+    expect(fixture.nativeElement.querySelector('#settings')?.classList.contains('open')).toBe(false);
+  });
+
+  it('closes settings from Escape without interrupting the lesson', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[aria-label="Settings"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(interrupt).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('#settings')?.classList.contains('open')).toBe(false);
+  });
+
+  it('maximizes the whiteboard then restores it from Escape', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const max = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Maximize');
+    expect(max).toBeTruthy();
+    max!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tutor')?.getAttribute('data-max')).toBe('board');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tutor')?.getAttribute('data-max')).toBe('none');
+    expect(interrupt).not.toHaveBeenCalled();
   });
 });

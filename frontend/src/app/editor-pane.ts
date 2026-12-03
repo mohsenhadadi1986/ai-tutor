@@ -1,4 +1,5 @@
 import { afterNextRender, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ClassroomService } from './classroom.service';
 import { CodeRunnerService } from './code-runner.service';
 import { dirNameOf, fileNameOf, hasUserEdits, isUserFile } from './lesson-files';
 import { EditorService } from './editor.service';
@@ -8,10 +9,13 @@ import { OrchestratorService } from './orchestrator.service';
 @Component({
   selector: 'app-editor',
   template: `
-    <section class="wrap with-tree" [style.grid-template-columns]="treeColumns()">
+    <section class="wrap with-tree" #frame [class.collapsed]="filesCollapsed()" [style.grid-template-columns]="treeColumns()">
       <nav class="tree" aria-label="Lesson files">
         <div class="tree-bar">
           <p class="label">Files</p>
+          <button type="button" class="icon" (click)="chrome.toggleFiles()" [attr.aria-expanded]="!filesCollapsed()">
+            {{ filesCollapsed() ? 'Show' : 'Hide' }}
+          </button>
           <button type="button" class="add" (click)="startCreate()" aria-label="Add file">+</button>
         </div>
         <div class="tabs">
@@ -80,11 +84,29 @@ import { OrchestratorService } from './orchestrator.service';
       ></button>
       <div class="editor">
         <div class="bar">
-          <p class="label">{{ file() || 'Editor' }}</p>
+          <p class="path">{{ file() || 'Editor' }}</p>
           <span class="mode" [class.your-turn]="studentTurn()">{{ modeLabel() }}</span>
           @if (canTakeTurn()) {
             <button type="button" class="turn" (click)="yourTurn()">Your turn</button>
           }
+          <button
+            type="button"
+            class="turn"
+            (click)="toggleMaximize()"
+            [class.on]="maximized()"
+            [attr.aria-pressed]="maximized()"
+          >
+            {{ maximized() ? 'Restore' : 'Maximize' }}
+          </button>
+          <button
+            type="button"
+            class="turn"
+            (click)="toggleFullscreen()"
+            [class.on]="editorFullscreen()"
+            [attr.aria-pressed]="editorFullscreen()"
+          >
+            {{ editorFullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}
+          </button>
           <button
             type="button"
             class="check"
@@ -146,9 +168,9 @@ import { OrchestratorService } from './orchestrator.service';
       font: inherit;
       font-size: 12px;
       font-weight: 650;
-      color: #e7ecf3;
+      color: var(--text);
       background: transparent;
-      box-shadow: inset 0 0 0 1px #3d4b60;
+      box-shadow: inset 0 0 0 1px var(--border);
       cursor: pointer;
     }
     .add {
@@ -189,17 +211,17 @@ import { OrchestratorService } from './orchestrator.service';
       border-radius: 8px;
       padding: 8px 10px;
       text-align: left;
-      color: #c5d0de;
-      background: #1a2230;
+      color: var(--text-muted);
+      background: var(--surface-2);
       cursor: pointer;
       font: inherit;
     }
     .file.active {
-      color: #1c1408;
-      background: #f5c16c;
+      color: var(--accent-ink);
+      background: var(--accent);
     }
     .file.edited:not(.active) {
-      box-shadow: inset 0 0 0 1px #f5c16c;
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
     .name {
       font-size: 13px;
@@ -225,14 +247,14 @@ import { OrchestratorService } from './orchestrator.service';
       border: 0;
       border-radius: 999px;
       cursor: ew-resize;
-      background: #3d4b60;
+      background: var(--border);
       touch-action: none;
       box-shadow: none;
       color: transparent;
     }
     .tree-split:hover,
     .tree-split:focus-visible {
-      background: #f5c16c;
+      background: var(--accent);
     }
     .name-input {
       box-sizing: border-box;
@@ -242,9 +264,9 @@ import { OrchestratorService } from './orchestrator.service';
       padding: 8px 10px;
       font: inherit;
       font-size: 13px;
-      color: #e7ecf3;
-      background: #1a2230;
-      box-shadow: inset 0 0 0 1px #f5c16c;
+      color: var(--text);
+      background: var(--surface-2);
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
     .bar {
       display: flex;
@@ -253,26 +275,41 @@ import { OrchestratorService } from './orchestrator.service';
       gap: 8px;
       min-width: 0;
     }
-    .label {
+    .label,
+    .path {
       margin: 0;
-      color: #9aa6b8;
-      font-size: 12px;
-      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       min-width: 0;
       flex: 1;
     }
+    .path {
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      text-transform: none;
+    }
+    .wrap.collapsed .tabs {
+      display: none;
+    }
+    .wrap:fullscreen {
+      padding: 12px;
+      background: var(--bg);
+    }
     .mode {
       flex: 0 0 auto;
       font-size: 11px;
       letter-spacing: 0.04em;
-      color: #9aa6b8;
+      color: var(--text-muted);
       white-space: nowrap;
     }
     .mode.your-turn {
-      color: #f5c16c;
+      color: var(--accent-text);
       font-weight: 650;
     }
     .turn,
@@ -287,15 +324,16 @@ import { OrchestratorService } from './orchestrator.service';
       font-weight: 650;
       cursor: pointer;
     }
-    .run {
-      color: #1c1408;
-      background: #f5c16c;
+    .run,
+    .turn.on {
+      color: var(--accent-ink);
+      background: var(--accent);
     }
     .turn,
     .check {
-      color: #e7ecf3;
+      color: var(--text);
       background: transparent;
-      box-shadow: inset 0 0 0 1px #3d4b60;
+      box-shadow: inset 0 0 0 1px var(--border);
     }
     .turn:disabled,
     .check:disabled,
@@ -339,12 +377,17 @@ export class EditorPane {
   private readonly runner = inject(CodeRunnerService);
   private readonly orchestrator = inject(OrchestratorService);
   private readonly lessons = inject(LessonClientService);
+  protected readonly chrome = inject(ClassroomService);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
+  private readonly frame = viewChild<ElementRef<HTMLElement>>('frame');
   private readonly createInput = viewChild<ElementRef<HTMLInputElement>>('createInput');
   protected readonly file = this.editor.file;
   protected readonly files = this.editor.files;
   protected readonly activePath = this.editor.activePath;
-  protected readonly filesWidth = signal(144);
+  protected readonly filesCollapsed = this.chrome.filesCollapsed;
+  protected readonly maximized = computed(() => this.chrome.stageMax() === 'editor');
+  protected readonly editorFullscreen = computed(() => this.chrome.fullscreen() === 'editor');
+  protected readonly filesWidth = signal(160);
   protected readonly creating = signal(false);
   protected readonly draft = signal('');
   protected readonly renaming = signal('');
@@ -365,6 +408,7 @@ export class EditorPane {
   constructor() {
     afterNextRender(() => {
       void this.editor.attach(this.host().nativeElement);
+      this.chrome.registerEditor(this.frame()?.nativeElement ?? null);
     });
     this.editor.onUserEdit(() => {
       if (this.orchestrator.playing() && !this.studentTurn()) {
@@ -420,7 +464,18 @@ export class EditorPane {
   }
 
   protected treeColumns(): string {
+    if (this.filesCollapsed()) {
+      return '32px 6px minmax(0, 1fr)';
+    }
     return `${this.filesWidth()}px 6px minmax(0, 1fr)`;
+  }
+
+  protected toggleMaximize(): void {
+    this.chrome.maximize('editor');
+  }
+
+  protected toggleFullscreen(): void {
+    this.chrome.toggleFullscreen('editor');
   }
 
   protected startTreeSplit(event: PointerEvent): void {

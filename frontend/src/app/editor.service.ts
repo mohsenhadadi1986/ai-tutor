@@ -53,7 +53,7 @@ export class EditorService {
     this.editor = monaco.editor.create(element, {
       value: this.text(),
       language: this.language,
-      theme: 'vs-dark',
+      theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'vs' : 'vs-dark',
       readOnly: !this.editable(),
       domReadOnly: !this.editable(),
       minimap: { enabled: false },
@@ -63,6 +63,12 @@ export class EditorService {
       padding: { top: 12 },
     });
     this.editor.onDidChangeModelContent(() => this.captureUserEdit());
+    const applyTheme = () => {
+      const light = document.documentElement.getAttribute('data-theme') === 'light';
+      monaco.editor.setTheme(light ? 'vs' : 'vs-dark');
+    };
+    applyTheme();
+    window.addEventListener('ai-tutor-theme', applyTheme);
     this.observeHost(element);
     this.layout();
     const active = this.activePath();

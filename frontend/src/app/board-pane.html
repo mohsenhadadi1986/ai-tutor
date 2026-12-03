@@ -1,5 +1,28 @@
-<section class="board" aria-label="Whiteboard">
-  <p class="label">Whiteboard</p>
+<section class="board" #host aria-label="Whiteboard">
+  <div class="pane-head">
+    <p class="label">Whiteboard</p>
+    @if (maximized()) {
+      <span class="hint">Esc restores split view</span>
+    }
+    <button
+      type="button"
+      class="tool"
+      (click)="toggleMaximize()"
+      [class.on]="maximized()"
+      [attr.aria-pressed]="maximized()"
+    >
+      {{ maximized() ? 'Restore' : 'Maximize' }}
+    </button>
+    <button
+      type="button"
+      class="tool"
+      (click)="toggleFullscreen()"
+      [class.on]="fullscreen()"
+      [attr.aria-pressed]="fullscreen()"
+    >
+      {{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}
+    </button>
+  </div>
   <div #scroller class="scroller">
     <svg
       [attr.viewBox]="'0 0 ' + viewWidth + ' ' + height()"

@@ -81,23 +81,23 @@ import { lessonTimeline } from './spoken-format';
       font-size: 12px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #d7e0ea;
+      color: var(--text);
       font-weight: 650;
-      background: #1a2230;
-      box-shadow: inset 0 0 0 1px #3d4b60;
+      background: var(--surface-2);
+      box-shadow: inset 0 0 0 1px var(--border);
       cursor: pointer;
       text-align: left;
     }
     .toggle:focus-visible,
     button:focus-visible {
-      outline: 2px solid #f5c16c;
+      outline: 2px solid var(--focus);
       outline-offset: 2px;
     }
     .count {
       letter-spacing: 0;
       text-transform: none;
-      color: #1c1408;
-      background: #f5c16c;
+      color: var(--accent-ink);
+      background: var(--accent);
       border-radius: 999px;
       padding: 0 7px;
       font-size: 11px;
@@ -111,9 +111,9 @@ import { lessonTimeline } from './spoken-format';
       font: inherit;
       font-size: 12px;
       font-weight: 650;
-      color: #e7ecf3;
+      color: var(--text);
       background: transparent;
-      box-shadow: inset 0 0 0 1px #3d4b60;
+      box-shadow: inset 0 0 0 1px var(--border);
       cursor: pointer;
     }
     ul {
@@ -133,7 +133,7 @@ import { lessonTimeline } from './spoken-format';
       min-width: 0;
     }
     li.active .item {
-      box-shadow: inset 0 0 0 1px #f5c16c;
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
     .item {
       flex: 1 1 12rem;
@@ -147,8 +147,8 @@ import { lessonTimeline } from './spoken-format';
       padding: 8px 12px;
       font: inherit;
       text-align: left;
-      color: #e7ecf3;
-      background: #1a2230;
+      color: var(--text);
+      background: var(--surface-2);
       cursor: pointer;
     }
     .topic {
@@ -158,7 +158,7 @@ import { lessonTimeline } from './spoken-format';
       font-weight: 650;
     }
     time {
-      color: #b7c2d3;
+      color: var(--text-muted);
       font-size: 12px;
     }
     .item-actions {
@@ -170,21 +170,21 @@ import { lessonTimeline } from './spoken-format';
     .empty,
     .err {
       margin: 8px 0 0;
-      color: #b7c2d3;
+      color: var(--text-muted);
       font-size: 13px;
     }
     .err {
-      color: #f0b4b4;
+      color: var(--danger);
     }
     .timeline {
       margin: 8px 0 0;
       padding: 8px 12px;
       border-radius: 10px;
-      background: #1a2230;
+      background: var(--surface-2);
     }
     .tl-label {
       margin: 0 0 6px;
-      color: #b7c2d3;
+      color: var(--text-muted);
       font-size: 12px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -198,7 +198,7 @@ import { lessonTimeline } from './spoken-format';
       gap: 4px;
       max-height: 7rem;
       overflow: auto;
-      color: #d7e0ea;
+      color: var(--text);
       font-size: 13px;
       line-height: 1.4;
     }
