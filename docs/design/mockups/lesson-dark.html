@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-settings="closed">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Tutor — lesson (dark)</title>
+    <link rel="stylesheet" href="mockup.css" />
+  </head>
+  <body>
+    <div class="classroom">
+      <header class="appbar">
+        <button class="icon-btn" type="button" aria-label="Library">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path fill="currentColor" d="M2 3h12v1.5H2zm0 4.25h12V9H2zm0 4.25h12V13.5H2z" />
+          </svg>
+        </button>
+        <div class="brand">
+          <p class="wordmark">AI Tutor</p>
+          <p class="turn"><span class="turn-dot"></span>Tutor speaking</p>
+        </div>
+        <label class="topic">
+          <span class="sr">What do you want to learn?</span>
+          <input value="Two Sum with a hash map" readonly />
+        </label>
+        <div class="actions">
+          <button class="primary" type="button" disabled>Teach</button>
+          <button class="ghost" type="button">Interrupt</button>
+        </div>
+        <div class="settings-wrap">
+          <button class="icon-btn gear" type="button" aria-label="Settings" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M6.5 1.5h3l.4 1.6a5 5 0 0 1 1.4.8l1.6-.5 1.5 2.6-1.2 1.1a5 5 0 0 1 0 1.8l1.2 1.1-1.5 2.6-1.6-.5a5 5 0 0 1-1.4.8l-.4 1.6h-3l-.4-1.6a5 5 0 0 1-1.4-.8l-1.6.5L1.6 10l1.2-1.1a5 5 0 0 1 0-1.8L1.6 6l1.5-2.6 1.6.5a5 5 0 0 1 1.4-.8Zm1.5 4.2A2.3 2.3 0 1 0 8 10.3a2.3 2.3 0 0 0 0-4.6Z"
+              />
+            </svg>
+          </button>
+          <div class="menu" hidden>
+            <h2>Settings</h2>
+            <div class="group">
+              <div class="row"><span>Theme</span><span class="seg"><span>Light</span><span class="on">Dark</span></span></div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="stage">
+        <section class="pane" aria-label="Whiteboard">
+          <div class="pane-head">
+            <p class="label">Whiteboard</p>
+            <button class="tool" type="button">Maximize</button>
+            <button class="tool" type="button">Fullscreen</button>
+          </div>
+          <div class="board-paper">
+            <svg viewBox="0 0 800 520" preserveAspectRatio="xMinYMin meet" role="img" aria-label="Two Sum board">
+              <text class="hand" x="48" y="64" font-size="36">One pass with a hash map</text>
+              <text class="hand" x="48" y="118" font-size="26">nums = [ 2, 7, 11, 15 ]</text>
+              <text class="hand" x="430" y="118" font-size="26">target = 9</text>
+              <rect class="stroke" x="48" y="150" width="320" height="72" rx="8" />
+              <text class="hand" x="68" y="196" font-size="24">seen:  value → index</text>
+              <text class="hand" x="48" y="272" font-size="24">need = target − num</text>
+              <line class="stroke" x1="48" y1="292" x2="360" y2="292" />
+              <polygon fill="#243044" points="360,292 346,286 346,298" />
+              <text class="hand" x="48" y="360" font-size="26">2 is stored. 7 needs 2 → already in seen.</text>
+              <text class="hand" x="48" y="420" font-size="32">answer  [ 0 , 1 ]   because  2 + 7 = 9</text>
+            </svg>
+          </div>
+        </section>
+        <button class="split-v" type="button" aria-label="Resize whiteboard and editor"></button>
+        <div class="work">
+          <div class="work-main">
+            <nav class="files" aria-label="Lesson files">
+              <div class="pane-head">
+                <p class="label">Files</p>
+                <button class="tool" type="button" aria-label="Add file">+</button>
+              </div>
+              <button class="file active" type="button">
+                <span class="name">main.py</span>
+                <span class="dir">lesson</span>
+              </button>
+              <button class="file" type="button">
+                <span class="name">notes.py</span>
+                <span class="dir">yours</span>
+              </button>
+            </nav>
+            <button class="split-v" type="button" aria-label="Resize files column"></button>
+            <section class="editor" aria-label="Editor">
+              <div class="pane-head">
+                <p class="path">main.py</p>
+                <span class="mode">Tutor is teaching</span>
+                <button class="tool" type="button">Check my code</button>
+                <button class="tool on" type="button">Run</button>
+                <button class="tool" type="button">Maximize</button>
+              </div>
+              <div class="editor-frame">
+                <div class="gutter">
+                  <span>1</span><span class="hi">2</span><span>3</span><span>4</span><span>5</span
+                  ><span class="hi">6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+                </div>
+                <div class="code">
+                  <span><span class="kw">def</span> <span class="fn">two_sum</span>(nums, target):</span>
+                  <span class="hi">    seen = {}</span>
+                  <span>    <span class="kw">for</span> i, num <span class="kw">in</span> <span class="fn">enumerate</span>(nums):</span>
+                  <span>        need = target - num</span>
+                  <span>        <span class="kw">if</span> need <span class="kw">in</span> seen:</span>
+                  <span class="hi">            <span class="kw">return</span> [seen[need], i]</span>
+                  <span>        seen[num] = i</span>
+                  <span>    <span class="kw">return</span> []</span>
+                  <span></span>
+                  <span><span class="fn">print</span>(<span class="fn">two_sum</span>([2, 7, 11, 15], 9))</span>
+                </div>
+              </div>
+            </section>
+          </div>
+          <button class="split-h" type="button" aria-label="Resize editor and terminal"></button>
+          <div class="term">
+            <strong>Terminal</strong>
+            <span>last run</span>
+            <code>[0, 1]</code>
+            <button class="tool" type="button" style="margin-left: auto">Expand</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="dock">
+        <section class="transcript" aria-label="Tutor explanations">
+          <p class="label">Tutor</p>
+          <div class="log">
+            <p>Let’s solve Two Sum. A nested loop would check every pair. A hash map does it in one pass.</p>
+            <p class="live">The run printed [0, 1]. Those are the <span class="current">indices</span> of 2 and 7, which add up to 9.</p>
+          </div>
+          <button class="tool" type="button">Collapse</button>
+        </section>
+        <form class="composer">
+          <button class="mic" type="button" aria-label="Start microphone">Mic</button>
+          <label>
+            <span class="sr">Ask a question</span>
+            <input placeholder="Ask a question, or press Mic" />
+          </label>
+          <button class="send" type="button" disabled>Send</button>
+        </form>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -72,25 +72,25 @@ import { ProjectService } from './project.service';
       font: inherit;
       font-weight: 650;
       cursor: pointer;
-      color: #e7ecf3;
+      color: var(--text);
       background: transparent;
-      box-shadow: inset 0 0 0 1px #3d4b60;
+      box-shadow: inset 0 0 0 1px var(--border);
     }
     .toggle:focus-visible,
     .clear:focus-visible,
     .panel button:focus-visible,
     .github input:focus-visible {
-      outline: 2px solid #f5c16c;
+      outline: 2px solid var(--focus);
       outline-offset: 2px;
     }
     .toggle.open {
-      color: #1c1408;
-      background: #f5c16c;
+      color: var(--accent-ink);
+      background: var(--accent);
       box-shadow: none;
     }
     .using {
       margin: 0;
-      color: #c5d0de;
+      color: var(--text-muted);
       font-size: 13px;
     }
     .panel {
@@ -99,11 +99,11 @@ import { ProjectService } from './project.service';
       gap: 8px;
       padding: 10px 12px;
       border-radius: 12px;
-      background: #1a2230;
+      background: var(--surface-2);
     }
     .hint {
       margin: 0;
-      color: #9aa6b8;
+      color: var(--text-muted);
       font-size: 13px;
     }
     .row {
@@ -126,16 +126,16 @@ import { ProjectService } from './project.service';
       border-radius: 999px;
       padding: 10px 16px;
       font: inherit;
-      color: #e7ecf3;
-      background: #121821;
-      box-shadow: inset 0 0 0 1px #3d4b60;
+      color: var(--text);
+      background: var(--editor-bg);
+      box-shadow: inset 0 0 0 1px var(--border);
     }
     .hidden {
       display: none;
     }
     .fail {
       margin: 0;
-      color: #f0b4b4;
+      color: var(--danger);
     }
     .sr {
       position: absolute;

@@ -1,12 +1,65 @@
 @import '@fontsource/caveat/400.css';
 
+:root,
+:root[data-theme='dark'] {
+  --bg: #0e1318;
+  --surface: #161d27;
+  --surface-2: #1c2533;
+  --border: #334155;
+  --text: #e8eef6;
+  --text-muted: #93a0b4;
+  --accent: #f5c16c;
+  --accent-ink: #1c1408;
+  --accent-text: #f5c16c;
+  --focus: #f5c16c;
+  --danger: #e07a6c;
+  --danger-bg: #3a1c1c;
+  --success: #1c2a10;
+  --success-bg: #c8e0a8;
+  --board: #f4efe4;
+  --board-ink: #243044;
+  --editor-bg: #121821;
+  --code-keyword: #c4b5fd;
+  --code-fn: #f5c16c;
+  --code-string: #b7d98a;
+  --code-muted: #93a0b4;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --word-bg: rgba(245, 193, 108, 0.28);
+}
+
+:root[data-theme='light'] {
+  --bg: #e8eef4;
+  --surface: #ffffff;
+  --surface-2: #f4f7fa;
+  --border: #c5d0de;
+  --text: #1a2330;
+  --text-muted: #3e4c5e;
+  --accent: #f5c16c;
+  --accent-ink: #1c1408;
+  --accent-text: #8a5610;
+  --focus: #8a5610;
+  --danger: #b42318;
+  --danger-bg: #fce8e6;
+  --success: #1c2a10;
+  --success-bg: #c8e0a8;
+  --board: #faf6ee;
+  --board-ink: #243044;
+  --editor-bg: #ffffff;
+  --code-keyword: #6d28d9;
+  --code-fn: #8a5610;
+  --code-string: #2f5d12;
+  --code-muted: #5b6b80;
+  --shadow: 0 12px 40px rgba(26, 35, 48, 0.16);
+  --word-bg: rgba(245, 193, 108, 0.45);
+}
+
 html,
 body {
   height: 100%;
   margin: 0;
-  background: #0f1419;
-  color: #e7ecf3;
-  font-family: "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif;
 }
 
 app-root {
@@ -15,10 +68,10 @@ app-root {
 }
 
 :focus-visible {
-  outline: 2px solid #f5c16c;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .tutor-line-highlight {
-  background: rgba(245, 193, 108, 0.18);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }

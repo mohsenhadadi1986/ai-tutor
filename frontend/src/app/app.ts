@@ -1,6 +1,7 @@
 import { Component, computed, effect, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { AudioService } from './audio.service';
 import { BoardPane } from './board-pane';
+import { ClassroomService } from './classroom.service';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorPane } from './editor-pane';
 import { TerminalPane } from './terminal-pane';
@@ -16,6 +17,7 @@ import { SavedLessonsList } from './saved-lessons-list';
 import { toLessonFiles } from './saved-lessons.service';
 import { parseSpoken } from './spoken-format';
 import { SpeechService } from './speech.service';
+import { ThemeService } from './theme.service';
 import { TutorEvent } from './tutor-event';
 import { turnStatus } from './turn-status';
 
@@ -33,6 +35,8 @@ export class App {
   private readonly speech = inject(SpeechService);
   private readonly audio = inject(AudioService);
   private readonly runner = inject(CodeRunnerService);
+  protected readonly theme = inject(ThemeService);
+  protected readonly chrome = inject(ClassroomService);
   protected readonly playing = this.orchestrator.playing;
   protected readonly spoken = this.session.spoken;
   protected readonly waitingForUser = this.orchestrator.waitingForUser;
@@ -45,7 +49,6 @@ export class App {
   protected readonly micTranscript = this.speech.transcript;
   protected readonly savedEvents = signal<TutorEvent[]>([]);
   protected readonly speakOnReplay = signal(true);
-  protected readonly editorShare = signal(78);
   protected readonly turn = computed(() =>
     turnStatus({
       listening: this.speech.listening(),
@@ -84,13 +87,47 @@ export class App {
     });
   }
 
+  protected stageCols(): string {
+    if (this.chrome.stageMax() !== 'none') {
+      return '1fr';
+    }
+    const board = this.chrome.boardShare();
+    return `minmax(0, ${board}fr) 6px minmax(0, ${100 - board}fr)`;
+  }
+
   protected workRows(): string {
-    const editor = this.editorShare();
+    if (!this.chrome.terminalExpanded()) {
+      return 'minmax(0, 1fr) 6px 32px';
+    }
+    const editor = this.chrome.editorShare();
     return `minmax(0, ${editor}fr) 6px minmax(4.5rem, ${100 - editor}fr)`;
+  }
+
+  protected startBoardSplit(event: PointerEvent): void {
+    event.preventDefault();
+    const stage = (event.currentTarget as HTMLElement).parentElement;
+    if (!stage) {
+      return;
+    }
+    const onMove = (move: PointerEvent) => {
+      const rect = stage.getBoundingClientRect();
+      if (rect.width <= 0) {
+        return;
+      }
+      const pct = Math.round(((move.clientX - rect.left) / rect.width) * 100);
+      this.chrome.boardShare.set(Math.min(70, Math.max(30, pct)));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
   }
 
   protected startSplit(event: PointerEvent): void {
     event.preventDefault();
+    this.chrome.terminalExpanded.set(true);
     const work = (event.currentTarget as HTMLElement).parentElement;
     if (!work) {
       return;
@@ -101,7 +138,7 @@ export class App {
         return;
       }
       const pct = Math.round(((move.clientY - rect.top) / rect.height) * 100);
-      this.editorShare.set(Math.min(88, Math.max(45, pct)));
+      this.chrome.editorShare.set(Math.min(88, Math.max(45, pct)));
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -237,11 +274,22 @@ export class App {
       });
   }
 
+  @HostListener('document:click')
+  protected onDocumentClick(): void {
+    this.chrome.closeSettings();
+  }
+
   @HostListener('document:keydown', ['$event'])
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && (this.playing() || this.sessionOpen() || this.listening())) {
-      event.preventDefault();
-      this.interrupt();
+    if (event.key === 'Escape') {
+      if (this.chrome.handleEscape()) {
+        event.preventDefault();
+        return;
+      }
+      if (this.playing() || this.sessionOpen() || this.listening()) {
+        event.preventDefault();
+        this.interrupt();
+      }
       return;
     }
     if (!event.altKey || event.repeat) {
