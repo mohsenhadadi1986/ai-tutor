@@ -26,8 +26,8 @@ export class LessonSessionService {
   }
 
   recordBoard(mode: BoardMode, content: string, emphasis?: BoardEmphasis): void {
-    if (mode === 'clear') {
-      this.boardNotes.update((items) => [...items, { mode: 'clear', content: '', emphasis: 'normal' }]);
+    if (mode === 'clear' || mode === 'new_page') {
+      this.boardNotes.update((items) => [...items, { mode: 'new_page', content: '', emphasis: 'normal' }]);
       return;
     }
     const trimmed = content.trim();

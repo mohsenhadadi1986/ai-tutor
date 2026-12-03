@@ -36,6 +36,9 @@ class MockLessonTest {
                 .noneMatch(event -> event.file() != null && event.file().contains("GreetingController")));
         assertTrue(events.stream().anyMatch(event -> "hello-run".equals(event.id())));
         assertTrue(events.stream().anyMatch(event -> "harder-run".equals(event.id())));
+        assertTrue(events.stream().anyMatch(event -> "new_page".equals(event.mode())));
+        assertTrue(events.stream().anyMatch(event -> "draw".equals(event.mode())));
+        assertTrue(events.stream().noneMatch(event -> "clear".equals(event.mode())));
         assertTrue(events.stream()
                 .anyMatch(event -> "q-name".equals(event.id()) && event.content().contains("/hello?name=Mohsen")));
         assertTrue(events.stream()
@@ -55,6 +58,8 @@ class MockLessonTest {
     void plotTopicDrawsWavefunctionsOnTheBoard() {
         List<TutorEvent> events = MockLesson.projectLesson("draw a graph of psi_n(x)");
         assertTrue(events.stream().anyMatch(event -> "plot".equals(event.mode())));
+        assertTrue(events.stream().anyMatch(event -> "draw".equals(event.mode())));
+        assertTrue(events.stream().anyMatch(event -> "new_page".equals(event.mode())));
         assertTrue(events.stream().anyMatch(event -> event.content() != null && event.content().contains("sin(pi*x)")));
         assertTrue(events.stream().noneMatch(event -> MockLesson.HELLO_FILE.equals(event.file())));
     }

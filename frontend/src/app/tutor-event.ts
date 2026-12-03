@@ -6,7 +6,7 @@ export interface TutorEvent {
   type: 'say' | 'board_write' | 'editor_type' | 'highlight' | 'run' | 'ask_user';
   parallelWithPrev?: boolean;
   text?: string;
-  mode?: 'text' | 'arrow' | 'box' | 'clear' | 'plot';
+  mode?: 'text' | 'arrow' | 'box' | 'clear' | 'new_page' | 'plot' | 'draw' | 'shape';
   content?: string;
   language?: string;
   code?: string;

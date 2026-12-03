@@ -314,7 +314,7 @@ export class OrchestratorService {
       const content = event.content ?? '';
       this.session.recordBoard(mode, content, emphasis);
       const duration =
-        mode === 'plot'
+        mode === 'plot' || mode === 'draw' || mode === 'shape'
           ? Math.min(2200, Math.max(1400, this.speechMs ?? 1600))
           : boardWriteDuration(content, this.speechMs);
       const write = this.boardWriteChain.then(() => this.board.write(mode, content, duration, { emphasis }));

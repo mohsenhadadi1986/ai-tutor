@@ -37,8 +37,7 @@ public final class BoardFormulaSync {
             }
             if ("board_write".equals(event.type())
                     && event.content() != null
-                    && !"clear".equals(event.mode())
-                    && !"plot".equals(event.mode())) {
+                    && !pageOrPicture(event.mode())) {
                 board.add(event.content());
             }
         }
@@ -62,6 +61,14 @@ public final class BoardFormulaSync {
         out.addAll(group);
         out.addAll(extra);
         return List.copyOf(out);
+    }
+
+    private static boolean pageOrPicture(String mode) {
+        return "clear".equals(mode)
+                || "new_page".equals(mode)
+                || "plot".equals(mode)
+                || "draw".equals(mode)
+                || "shape".equals(mode);
     }
 
     static List<String> extract(String spoken) {

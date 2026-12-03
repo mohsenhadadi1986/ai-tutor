@@ -121,30 +121,51 @@ describe('BoardService', () => {
     expect(board.marks()[1].top).toBeGreaterThan(board.marks()[0].top);
   });
 
-  it('restore applies a later clear as a section break', () => {
+  it('restore keeps earlier pages when a later clear starts a new page', () => {
     const board = new BoardService();
     board.restore([
       { mode: 'text', content: 'Old' },
       { mode: 'clear', content: '' },
       { mode: 'text', content: 'New' },
     ]);
-    expect(board.marks()).toHaveLength(1);
+    expect(board.pages()).toHaveLength(2);
+    expect(board.marks()[0].content).toBe('New');
+    board.showPage(0);
+    expect(board.marks()[0].content).toBe('Old');
+    expect(board.followingLive()).toBe(false);
+    board.goLive();
     expect(board.marks()[0].content).toBe('New');
   });
 
-  it('clears the board on clear mode and keeps later writes', async () => {
+  it('turns a new page instead of erasing earlier writing', async () => {
     vi.useFakeTimers();
     const board = new BoardService();
     const first = board.write('text', 'Old', 80);
     await vi.advanceTimersByTimeAsync(80);
     await first;
-    await board.write('clear', '', 0);
-    expect(board.marks()).toHaveLength(0);
+    await board.write('new_page', '', 0);
+    expect(board.pages()).toHaveLength(2);
+    expect(board.pageLabel()).toBe('2/2');
     const second = board.write('text', 'New', 80);
     await vi.advanceTimersByTimeAsync(80);
     await second;
     expect(board.marks()).toHaveLength(1);
     expect(board.marks()[0].content).toBe('New');
+    board.prevPage();
+    expect(board.marks()[0].content).toBe('Old');
+    expect(board.followingLive()).toBe(false);
+  });
+
+  it('starts a new page when the live page would overflow', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    for (let i = 0; i < 18; i++) {
+      const pending = board.write('text', `Line ${i} on the board`, 40);
+      await vi.advanceTimersByTimeAsync(40);
+      await pending;
+    }
+    expect(board.pages().length).toBeGreaterThan(1);
+    expect(board.followingLive()).toBe(true);
   });
 
   it('does not render query strings as math even with formula emphasis', async () => {

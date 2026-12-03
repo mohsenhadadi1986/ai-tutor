@@ -13,7 +13,8 @@ public final class TutorEventValidator {
 
     private static final Set<String> TYPES =
             Set.of("say", "board_write", "editor_type", "highlight", "run", "ask_user");
-    private static final Set<String> BOARD_MODES = Set.of("text", "arrow", "box", "clear", "plot");
+    private static final Set<String> BOARD_MODES =
+            Set.of("text", "arrow", "box", "clear", "new_page", "plot", "draw", "shape");
 
     private int nextId = 1;
 
@@ -63,16 +64,24 @@ public final class TutorEventValidator {
             mode = "text";
         }
         JsonNode contentNode = node.get("content");
-        if ("text".equals(mode)
-                && contentNode != null
-                && contentNode.isObject()
-                && (contentNode.has("series") || contentNode.has("expr"))) {
-            mode = "plot";
+        if ("text".equals(mode) && contentNode != null && contentNode.isObject()) {
+            if (contentNode.has("series") || contentNode.has("expr")) {
+                mode = "plot";
+            } else if (BoardDraw.looksLikeDraw(contentNode)) {
+                mode = "draw";
+            }
+        }
+        if ("shape".equals(mode)) {
+            mode = "draw";
+        }
+        if ("clear".equals(mode)) {
+            mode = "new_page";
         }
         String emphasis = BoardEmphasis.normalize(text(node, "emphasis"));
-        if ("clear".equals(mode)) {
+        if ("new_page".equals(mode)) {
             return List.of(
-                    new TutorEvent(id, "board_write", parallel, null, "clear", "", null, null, null, null, null, emphasis));
+                    new TutorEvent(
+                            id, "board_write", parallel, null, "new_page", "", null, null, null, null, null, emphasis));
         }
         if ("plot".equals(mode)) {
             String plot = BoardPlot.tryCanonicalize(node.get("content"));
@@ -81,6 +90,14 @@ public final class TutorEventValidator {
             }
             return List.of(
                     new TutorEvent(id, "board_write", parallel, null, "plot", plot, null, null, null, null, null, emphasis));
+        }
+        if ("draw".equals(mode)) {
+            String draw = BoardDraw.tryCanonicalize(node.get("content"));
+            if (draw == null) {
+                return List.of();
+            }
+            return List.of(
+                    new TutorEvent(id, "board_write", parallel, null, "draw", draw, null, null, null, null, null, emphasis));
         }
         String content = text(node, "content");
         if (content == null) {

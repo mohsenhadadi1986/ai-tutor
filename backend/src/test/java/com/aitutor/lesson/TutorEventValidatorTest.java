@@ -51,8 +51,28 @@ class TutorEventValidatorTest {
         List<TutorEvent> events =
                 validator.validate(mapper.readTree("{\"id\":\"c\",\"type\":\"board_write\",\"mode\":\"clear\"}"));
         assertEquals(1, events.size());
-        assertEquals("clear", events.getFirst().mode());
+        assertEquals("new_page", events.getFirst().mode());
         assertEquals("normal", events.getFirst().emphasis());
+    }
+
+    @Test
+    void aliasesNewPageAndDrawAndDropsBadDrawings() throws Exception {
+        List<TutorEvent> page =
+                validator.validate(mapper.readTree("{\"id\":\"p\",\"type\":\"board_write\",\"mode\":\"new_page\"}"));
+        assertEquals("new_page", page.getFirst().mode());
+
+        List<TutorEvent> draw = validator.validate(
+                mapper.readTree(
+                        "{\"id\":\"d\",\"type\":\"board_write\",\"mode\":\"shape\","
+                                + "\"content\":{\"shapes\":[{\"type\":\"arrow\",\"x1\":10,\"y1\":20,\"x2\":80,\"y2\":20}]}}"));
+        assertEquals(1, draw.size());
+        assertEquals("draw", draw.getFirst().mode());
+        assertTrue(draw.getFirst().content().contains("arrow"));
+
+        List<TutorEvent> bad = validator.validate(
+                mapper.readTree(
+                        "{\"id\":\"d\",\"type\":\"board_write\",\"mode\":\"draw\",\"content\":\"<svg onload=x>\"}"));
+        assertTrue(bad.isEmpty());
     }
 
     @Test
