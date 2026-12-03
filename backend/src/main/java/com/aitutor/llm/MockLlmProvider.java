@@ -5,7 +5,7 @@ import com.aitutor.lesson.StreamCancel;
 import com.aitutor.project.StudentProject;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** Streams a fixed Java + Angular lesson as JSON chunks. Used when no API key is set. */
+/** Streams a fixed Python HTTP-API lesson as JSON chunks. Used when no API key is set. */
 public final class MockLlmProvider implements LlmProvider {
 
     private final ObjectMapper mapper;

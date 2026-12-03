@@ -16,20 +16,22 @@ import org.junit.jupiter.api.Test;
 class MockLlmProviderTest {
 
     @Test
-    void mockChunksParseIntoAJavaAndAngularLesson() throws Exception {
+    void mockChunksParseIntoAPythonHttpLesson() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
         List<TutorEvent> events = new ArrayList<>();
         new MockLlmProvider(mapper, 17)
-                .stream("Spring and Angular", new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
+                .stream("Python HTTP API", new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
         events.addAll(parser.finish());
 
-        assertTrue(events.size() >= MockLesson.projectLesson("Spring and Angular").size());
-        assertTrue(events.stream().anyMatch(event -> "java".equals(event.language())));
-        assertTrue(events.stream().anyMatch(event -> "typescript".equals(event.language())));
+        assertTrue(events.size() >= MockLesson.projectLesson("Python HTTP API").size());
         assertTrue(events.stream().anyMatch(event -> "python".equals(event.language())));
+        assertTrue(events.stream().noneMatch(event -> "java".equals(event.language())));
+        assertTrue(events.stream().noneMatch(event -> "typescript".equals(event.language())));
         assertTrue(events.stream().anyMatch(event -> "run".equals(event.type())));
-        assertTrue(events.getFirst().text().contains("Spring and Angular"));
+        assertTrue(events.stream().anyMatch(event -> MockLesson.HELLO_FILE.equals(event.file())));
+        assertTrue(events.getFirst().text().contains("Python HTTP API"));
+        assertTrue(events.getFirst().text().contains("/hello"));
     }
 
     @Test
@@ -38,15 +40,15 @@ class MockLlmProviderTest {
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
         List<TutorEvent> events = new ArrayList<>();
         LessonSnapshot snapshot = LessonSnapshot.from(mapper.readTree(
-                "{\"question\":\"why this mapping?\",\"lastEventId\":\"java-mark\"}"));
+                "{\"question\":\"why this path?\",\"lastEventId\":\"hello-mark\"}"));
         new MockLlmProvider(mapper, 20)
-                .followUp("Spring", snapshot, new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
+                .followUp("Python HTTP API", snapshot, new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
         events.addAll(parser.finish());
 
-        assertTrue(events.getFirst().text().contains("You asked: why this mapping?"));
+        assertTrue(events.getFirst().text().contains("You asked: why this path?"));
         assertTrue(events.stream().anyMatch(event -> "q-board".equals(event.id())));
-        assertTrue(events.stream().anyMatch(event -> "py-run".equals(event.id())));
-        assertTrue(events.stream().noneMatch(event -> "java-code".equals(event.id())));
+        assertTrue(events.stream().anyMatch(event -> "harder-run".equals(event.id())));
+        assertTrue(events.stream().noneMatch(event -> "hello-code".equals(event.id())));
     }
 
     @Test
@@ -54,33 +56,35 @@ class MockLlmProviderTest {
         ObjectMapper mapper = new ObjectMapper();
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
         List<TutorEvent> events = new ArrayList<>();
-        String tutor = MockLesson.twoSumPython(9);
-        String broken = tutor.replace("if need in seen:", "if False:");
+        String tutor = MockLesson.helloApiPython();
+        String broken = tutor.replace("if path == \"/hello\":", "if False:");
         LessonSnapshot snapshot = LessonSnapshot.from(mapper.readTree(
                 """
                 {
                   "type":"review",
                   "reason":"check",
                   "files":[{
-                    "path":"examples/two_sum.py",
+                    "path":"examples/hello_api.py",
                     "language":"python",
                     "content":%s,
                     "tutorContent":%s,
-                    "diff":"-if need in seen:\\n+if False:"
+                    "diff":"-if path == \\"/hello\\":\\n+if False:"
                   }]
                 }
                 """
                         .formatted(
                                 mapper.writeValueAsString(broken), mapper.writeValueAsString(tutor))));
         new MockLlmProvider(mapper, 20)
-                .review("Spring", snapshot, new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
+                .review("Python HTTP API", snapshot, new StreamCancel(), chunk -> events.addAll(parser.push(chunk)));
         events.addAll(parser.finish());
 
         assertTrue(events.getFirst().text().toLowerCase().contains("hint"));
         assertTrue(events.stream().anyMatch(event -> "review-code".equals(event.id())));
         assertTrue(events.stream().anyMatch(event -> "highlight".equals(event.type())));
         assertTrue(events.stream().anyMatch(event -> "run".equals(event.type())));
-        assertTrue(events.stream().anyMatch(event -> event.code() != null && event.code().contains("if need in seen")));
+        assertTrue(events.stream()
+                .anyMatch(event -> event.code() != null && event.code().contains("if path == \"/hello\":")));
+        assertTrue(events.stream().noneMatch(event -> event.code() != null && event.code().contains("/time")));
     }
 
     @Test

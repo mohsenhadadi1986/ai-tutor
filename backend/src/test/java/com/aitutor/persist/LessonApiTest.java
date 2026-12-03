@@ -129,7 +129,7 @@ class LessonApiTest {
     @Test
     void liveLessonIsSavedWithoutBlockingTheStream() throws Exception {
         RecordingSocket socket = RecordingSocket.open("persist-1");
-        SessionState state = lessons.start(socket.session, "Spring Boot and Angular");
+        SessionState state = lessons.start(socket.session, "Python HTTP API");
         socket.awaitAskUserCount(1, 5);
         lessons.answer(socket.session, "the HTTP response");
         socket.awaitTerminal(5);
@@ -140,8 +140,8 @@ class LessonApiTest {
                 5,
                 detail -> detail.events().size() >= expectedEvents
                         && detail.events().stream().anyMatch(event -> "ask_user".equals(event.type()))
-                        && detail.files().stream().anyMatch(file -> file.name().contains("GreetingController.java")));
-        assertEquals("Spring Boot and Angular", saved.topic());
+                        && detail.files().stream().anyMatch(file -> file.name().contains("hello_api.py")));
+        assertEquals("Python HTTP API", saved.topic());
         assertFalse(saved.events().isEmpty());
         assertTrue(saved.events().stream().anyMatch(event -> "ask_user".equals(event.type())));
     }

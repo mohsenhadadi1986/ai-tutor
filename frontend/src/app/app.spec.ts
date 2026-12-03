@@ -175,6 +175,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('AI Tutor');
     expect(compiled.querySelector('input')?.placeholder).toBe('What do you want to learn?');
+    expect((compiled.querySelector('input') as HTMLInputElement).value).toContain('Python HTTP API');
     expect(compiled.querySelector('[aria-label="Library"]')).toBeTruthy();
     expect(compiled.querySelector('[aria-label="Settings"]')).toBeTruthy();
     expect(compiled.textContent).toContain('My lessons');

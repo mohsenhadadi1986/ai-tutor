@@ -1,6 +1,6 @@
 # AI Tutor
 
-When you ask the tutor to teach a topic, it plans a lesson, speaks, draws on a whiteboard, and types code. It is not limited to algorithm puzzles: a request like “I'm going to build a Java (Spring Boot) backend and an Angular frontend” gets a multi-part project lesson (outline, architecture, then files in Java and TypeScript).
+When you ask the tutor to teach a topic, it plans a lesson, speaks, draws on a whiteboard, and types and runs code. With no `LLM_API_KEY`, the public demo plays a coherent Python lesson: a `/hello` JSON endpoint, a query parameter, then a “now you try” exercise.
 
 **Tech stack:** Angular 21 · Spring Boot 3.5 / Java 21 · PostgreSQL · Docker
 
@@ -10,9 +10,17 @@ When you ask the tutor to teach a topic, it plans a lesson, speaks, draws on a w
 
 ## Screenshots
 
-Mock mode (no LLM/TTS keys): the tutor streams a deterministic Java + Angular sample lesson.
+Mock mode (no LLM/TTS keys): a Python HTTP-API lesson. The tutor draws the request flow, types `examples/hello_api.py`, runs it, and shows status 200 plus a JSON body in the terminal.
 
-![AI Tutor classroom running a mock lesson](docs/screenshots/mock-lesson.png)
+![Whiteboard: request to handler to JSON](docs/screenshots/ui-python-demo-whiteboard.png)
+
+![Editor: hello_api.py](docs/screenshots/ui-python-demo-editor.png)
+
+![Terminal after Run: 200 OK and JSON](docs/screenshots/ui-python-demo-terminal.png)
+
+![Browser tab: AI Tutor with custom icon](docs/screenshots/ui-python-demo-tab.png)
+
+![AI Tutor favicon](docs/screenshots/ui-python-demo-favicon.png)
 
 ## Run with Docker
 
@@ -32,7 +40,7 @@ Browser SpeechRecognition (Web Speech API) is used when the browser provides it.
 
 The editor keeps every typed file for the session, with a tutor baseline per file so student edits stay separate. While the tutor is typing, the editor is locked (`Tutor is teaching`). **Your turn** pauses tutor typing and unlocks the editor. After `ask_user` (“now you try…”) or when the lesson is idle, the editor is already unlocked.
 
-**Check my code** sends `{ type: "review", files, diff vs tutor, lastRun }` over `/ws/lesson`. The backend asks the LLM to hint first, then type a fix (`editor_type` + `highlight`) and run again if the file is Python or JS. Running edited code that errors triggers the same review automatically. The mock provider does this deterministically (broken `two_sum` lookup or a failed run).
+**Check my code** sends `{ type: "review", files, diff vs tutor, lastRun }` over `/ws/lesson`. The backend asks the LLM to hint first, then type a fix (`editor_type` + `highlight`) and run again if the file is Python or JS. Running edited code that errors triggers the same review automatically. The mock provider does this deterministically (hints for a missing `/time` or `/square` path, or a broken `/hello` handler).
 
 Switch files from the list beside the editor. After a self-contained snippet, the tutor emits a **run** event: Python runs in-browser via Pyodide (lazy-loaded in a Web Worker), and plain JavaScript/TypeScript runs in a sandboxed worker. Java, Spring Boot, and Angular project files print `not runnable in the browser yet` in the terminal and the lesson continues. There is no server-side execution.
 
@@ -40,7 +48,7 @@ Switch files from the list beside the editor. After a self-contained snippet, th
 
 The first Python run downloads the Pyodide runtime from jsDelivr (needs network). Later runs reuse it until you start a new lesson.
 
-With no API key, the backend streams a deterministic Java + Angular sample lesson, then a Python Two Sum snippet that it runs in the browser. That mock also answers interrupt questions, waits on `ask_user` (including a “now you try” code exercise), and reviews student edits so Check my code can be tested without a key.
+With no API key, the backend streams a deterministic Python HTTP lesson (`examples/hello_api.py`). It runs in the browser via Pyodide (stdlib only: an in-process handler that prints GET, status, and JSON — the classroom runner cannot keep a listening server). The mock also answers interrupt questions, waits on `ask_user` (including a “now you try” exercise to add `/time` or `/square`), and reviews student edits so Check my code can be tested without a key. If the topic mentions Java or Spring, the opening still teaches that same runnable Python API.
 
 ## LLM configuration
 
