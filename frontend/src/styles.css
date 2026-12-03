@@ -18,6 +18,10 @@
   --success-bg: #c8e0a8;
   --board: #f4efe4;
   --board-ink: #243044;
+  --board-ink-formula: #1d4ed8;
+  --board-ink-definition: #6d28d9;
+  --board-ink-result: #15803d;
+  --board-ink-warning: #c2410c;
   --editor-bg: #121821;
   --code-keyword: #c4b5fd;
   --code-fn: #f5c16c;
@@ -44,6 +48,10 @@
   --success-bg: #c8e0a8;
   --board: #faf6ee;
   --board-ink: #243044;
+  --board-ink-formula: #1d4ed8;
+  --board-ink-definition: #6d28d9;
+  --board-ink-result: #15803d;
+  --board-ink-warning: #c2410c;
   --editor-bg: #ffffff;
   --code-keyword: #6d28d9;
   --code-fn: #8a5610;
@@ -57,6 +65,7 @@ html,
 body {
   height: 100%;
   margin: 0;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif;

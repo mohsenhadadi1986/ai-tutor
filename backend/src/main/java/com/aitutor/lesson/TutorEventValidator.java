@@ -13,7 +13,7 @@ public final class TutorEventValidator {
 
     private static final Set<String> TYPES =
             Set.of("say", "board_write", "editor_type", "highlight", "run", "ask_user");
-    private static final Set<String> BOARD_MODES = Set.of("text", "arrow", "box");
+    private static final Set<String> BOARD_MODES = Set.of("text", "arrow", "box", "clear", "plot");
 
     private int nextId = 1;
 
@@ -58,13 +58,36 @@ public final class TutorEventValidator {
     }
 
     private List<TutorEvent> board(String id, Boolean parallel, JsonNode node) {
+        String mode = text(node, "mode");
+        if (mode == null || !BOARD_MODES.contains(mode)) {
+            mode = "text";
+        }
+        JsonNode contentNode = node.get("content");
+        if ("text".equals(mode)
+                && contentNode != null
+                && contentNode.isObject()
+                && (contentNode.has("series") || contentNode.has("expr"))) {
+            mode = "plot";
+        }
+        String emphasis = BoardEmphasis.normalize(text(node, "emphasis"));
+        if ("clear".equals(mode)) {
+            return List.of(
+                    new TutorEvent(id, "board_write", parallel, null, "clear", "", null, null, null, null, null, emphasis));
+        }
+        if ("plot".equals(mode)) {
+            String plot = BoardPlot.tryCanonicalize(node.get("content"));
+            if (plot == null) {
+                return List.of();
+            }
+            return List.of(
+                    new TutorEvent(id, "board_write", parallel, null, "plot", plot, null, null, null, null, null, emphasis));
+        }
         String content = text(node, "content");
         if (content == null) {
             return List.of();
         }
-        String mode = text(node, "mode");
-        if (mode == null || !BOARD_MODES.contains(mode)) {
-            mode = "text";
+        if (content.length() > 2000) {
+            content = content.substring(0, 2000);
         }
         List<String> items = BoardTexts.splitItems(content);
         if (items.isEmpty()) {
@@ -76,7 +99,18 @@ public final class TutorEventValidator {
             Boolean itemParallel = i == 0 ? parallel : null;
             events.add(
                     new TutorEvent(
-                            itemId, "board_write", itemParallel, null, mode, items.get(i), null, null, null, null, null));
+                            itemId,
+                            "board_write",
+                            itemParallel,
+                            null,
+                            mode,
+                            items.get(i),
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            emphasis));
         }
         return events;
     }

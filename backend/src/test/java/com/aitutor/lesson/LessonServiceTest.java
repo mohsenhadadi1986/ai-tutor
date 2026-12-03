@@ -48,6 +48,10 @@ class LessonServiceTest {
                 socket.eventTypes()
                         .containsAll(List.of("say", "board_write", "editor_type", "highlight", "run", "ask_user")));
         assertTrue(socket.files().contains("examples/hello_api.py"));
+        assertTrue(socket.boardContents().stream().anyMatch(content -> content.contains("/hello?name=Mohsen")));
+        assertTrue(socket.boardContents().stream()
+                .noneMatch(content -> content.contains("Mohsenshouldgreet")
+                        || content.equals("name=Mohsen should greet Mohsen")));
         assertTrue(socket.files().stream().noneMatch(file -> file.contains("GreetingController")));
         assertTrue(socket.files().stream().noneMatch(file -> file.contains("two_sum")));
     }
@@ -175,6 +179,20 @@ class LessonServiceTest {
     }
 
     @Test
+    void injectsABoardFormulaWhenSpeechHasMathAndTheBoardDoesNot() throws Exception {
+        LlmProvider llm = (topic, cancel, chunks) -> chunks.accept(
+                "[{\"id\":\"s\",\"type\":\"say\",\"text\":\"The energy is E_n = n^2 \\\\pi^2 \\\\hbar^2 / (2m L^2).\"},"
+                        + "{\"id\":\"t\",\"type\":\"say\",\"text\":\"Next.\"}]");
+        RecordingSocket socket = RecordingSocket.open("s-formula");
+        LessonService service = new LessonService(llm, new SessionStore(), mapper);
+        service.start(socket.session, "particle in a box");
+        socket.awaitTerminal(5);
+        assertTrue(socket.eventTypes().contains("board_write"));
+        assertTrue(socket.boardContents().stream().anyMatch(content -> content.contains("E_n")));
+        assertTrue(socket.boardEmphasis().contains("formula"));
+    }
+
+    @Test
     void emptyTopicDoesNotStartASession() throws Exception {
         RecordingSocket socket = RecordingSocket.open("s3");
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
@@ -241,6 +259,20 @@ class LessonServiceTest {
 
         List<String> eventIds() throws Exception {
             return eventNodes().stream().map(node -> node.path("id").asText()).toList();
+        }
+
+        List<String> boardContents() throws Exception {
+            return eventNodes().stream()
+                    .filter(node -> "board_write".equals(node.path("type").asText()))
+                    .map(node -> node.path("content").asText())
+                    .toList();
+        }
+
+        List<String> boardEmphasis() throws Exception {
+            return eventNodes().stream()
+                    .filter(node -> "board_write".equals(node.path("type").asText()))
+                    .map(node -> node.path("emphasis").asText())
+                    .toList();
         }
 
         List<String> eventTexts() throws Exception {

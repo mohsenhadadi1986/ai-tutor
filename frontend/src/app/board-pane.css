@@ -67,37 +67,191 @@
   min-height: 0;
   flex: 1;
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--board);
   border-radius: 12px;
 }
 
-svg {
+.paper {
+  min-height: 100%;
+  padding: 22px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.mark {
+  --ink: var(--board-ink);
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 10px 4px 14px;
+  color: var(--ink);
+  scroll-margin: 20px;
+  border-radius: 8px;
+  transition:
+    box-shadow 0.22s ease,
+    background 0.22s ease;
+}
+
+.mark[data-emphasis='formula'] {
+  --ink: var(--board-ink-formula);
+}
+
+.mark[data-emphasis='definition'] {
+  --ink: var(--board-ink-definition);
+}
+
+.mark[data-emphasis='result'] {
+  --ink: var(--board-ink-result);
+}
+
+.mark[data-emphasis='warning'] {
+  --ink: var(--board-ink-warning);
+}
+
+.mark.current {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.mark.current::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.mark[data-mode='box'] {
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+
+.mark[data-mode='arrow'] {
+  min-width: min(100%, 220px);
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hand-line {
+  margin: 0;
+  font-family: Caveat, cursive;
+  font-size: 1.7rem;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.mark[data-mode='box'] .hand-line,
+.mark[data-mode='arrow'] .hand-line {
+  font-size: 1.25rem;
+}
+
+.shaft {
+  height: 0;
+  margin-top: 8px;
+  border-top: 2.5px solid var(--ink);
+  width: min(100%, var(--arrow-width, 200px));
+  transform-origin: left center;
+  position: relative;
+}
+
+.shaft::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: -6px;
+  border: 6px solid transparent;
+  border-left: 10px solid var(--ink);
+  border-right: 0;
+}
+
+.formula {
+  font-size: 1.2rem;
+  line-height: 1.4;
+  overflow-x: auto;
+  max-width: 100%;
+  opacity: 0.2;
+  transition: opacity 0.35s ease;
+  color: var(--ink);
+}
+
+.formula.ready {
+  opacity: 1;
+}
+
+.formula :where(.katex, .katex-display) {
+  color: var(--ink);
+  margin: 0;
+}
+
+.mark[data-mode='plot'] {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 4px 4px;
+}
+
+.plot-svg {
   display: block;
   width: 100%;
   height: auto;
-  overflow: hidden;
 }
 
-.hand {
-  fill: var(--board-ink);
-  font-family: "Caveat", cursive;
-  font-size: 28px;
+.plot-grid {
+  stroke: #d9d0c2;
+  stroke-width: 1;
 }
 
-.stroke {
+.plot-axis {
+  stroke: #243044;
+  stroke-width: 1.4;
+}
+
+.plot-curve {
   fill: none;
-  stroke: var(--board-ink);
-  stroke-width: 2.5;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.label-ink {
-  fill: var(--board-ink);
-  font-family: "Caveat", cursive;
-  font-size: 20px;
+.plot-title {
+  fill: #243044;
+  font: 650 13px Inter, "Segoe UI", sans-serif;
+  text-anchor: middle;
 }
 
-marker path {
-  fill: var(--board-ink);
+.plot-tick {
+  fill: #5b6b80;
+  font: 11px Inter, "Segoe UI", sans-serif;
+}
+
+.plot-tick.y {
+  text-anchor: end;
+}
+
+.plot-axis-label {
+  fill: #243044;
+  font: 12px Inter, "Segoe UI", sans-serif;
+  text-anchor: middle;
+}
+
+.plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 8px 8px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 650;
 }

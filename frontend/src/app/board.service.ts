@@ -1,12 +1,16 @@
 import { Injectable, signal } from '@angular/core';
-import { BOARD_MARK_GAP, BOARD_PAD_TOP, layoutBoardMark, revealLines } from './board-text';
+import { BoardEmphasis, isBoardMath, normalizeEmphasis } from './board-math';
+import { BOARD_MARK_GAP, BOARD_PAD_TOP, BoardMode, layoutBoardMark, revealLines } from './board-text';
 
-export type BoardMode = 'text' | 'arrow' | 'box';
+export type { BoardMode };
 
 export interface BoardMark {
   id: string;
   mode: BoardMode;
   content: string;
+  emphasis: BoardEmphasis;
+  math: boolean;
+  current: boolean;
   lines: string[];
   revealed: string;
   revealedLines: string[];
@@ -21,6 +25,17 @@ export interface BoardMark {
   arrowWidth: number;
 }
 
+export interface BoardNote {
+  mode: BoardMode;
+  content: string;
+  emphasis?: BoardEmphasis;
+}
+
+export interface BoardWriteOptions {
+  emphasis?: string | null;
+  joinCurrent?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BoardService {
   readonly marks = signal<BoardMark[]>([]);
@@ -28,51 +43,68 @@ export class BoardService {
   private generation = 0;
   private nextId = 1;
 
-  async write(mode: BoardMode, content: string, durationMs: number): Promise<void> {
+  async write(mode: BoardMode, content: string, durationMs: number, options?: BoardWriteOptions): Promise<void> {
+    if (mode === 'clear') {
+      this.generation++;
+      this.marks.set([]);
+      return;
+    }
     const generation = this.generation;
     const id = String(this.nextId++);
+    const emphasis = normalizeEmphasis(options?.emphasis);
+    const math = mode !== 'plot' && isBoardMath(content, emphasis);
     const layout = layoutBoardMark(mode, content);
     const top = nextTop(this.marks());
-    this.marks.update((marks) => [
-      ...marks,
-      {
-        id,
-        mode,
-        content,
-        lines: layout.lines,
-        revealed: '',
-        revealedLines: [],
-        progress: 0,
-        top,
-        height: layout.height,
-        width: layout.width,
-        textX: layout.textX,
-        textBaseline: layout.textBaseline,
-        lineHeight: layout.lineHeight,
-        arrowY: layout.arrowY,
-        arrowWidth: layout.arrowWidth,
-      },
-    ]);
+    const joinCurrent = options?.joinCurrent === true;
+    const mark: BoardMark = {
+      id,
+      mode,
+      content,
+      emphasis,
+      math,
+      current: true,
+      lines: layout.lines,
+      revealed: '',
+      revealedLines: [],
+      progress: 0,
+      top,
+      height: layout.height,
+      width: layout.width,
+      textX: layout.textX,
+      textBaseline: layout.textBaseline,
+      lineHeight: layout.lineHeight,
+      arrowY: layout.arrowY,
+      arrowWidth: layout.arrowWidth,
+    };
+    this.marks.update((marks) => [...(joinCurrent ? marks : clearCurrent(marks)), mark]);
 
-    const frames = Math.max(8, Math.ceil(durationMs / 32));
+    const frames = Math.max(8, Math.ceil(Math.max(durationMs, 1) / 40));
     const slice = durationMs / frames;
     for (let frame = 1; frame <= frames; frame++) {
       if (generation !== this.generation) {
         return;
       }
-      const progress = revealProgress(mode, frame / frames);
-      const revealedLines = revealLines(layout.lines, progress);
+      const progress = revealProgress(mode, math, frame / frames);
+      const revealedLines = math
+        ? progress > 0.22
+          ? layout.lines
+          : []
+        : revealLines(layout.lines, progress);
       this.marks.update((marks) =>
-        marks.map((mark) =>
-          mark.id === id
-            ? { ...mark, progress: frame / frames, revealedLines, revealed: revealedLines.join('\n') }
-            : mark,
+        marks.map((item) =>
+          item.id === id
+            ? { ...item, progress: frame / frames, revealedLines, revealed: revealedLines.join('\n') }
+            : item,
         ),
       );
       if (frame < frames) {
         await wait(slice);
       }
     }
+  }
+
+  clearCurrent(): void {
+    this.marks.update((marks) => clearCurrent(marks));
   }
 
   stop(): void {
@@ -84,16 +116,25 @@ export class BoardService {
     this.marks.set([]);
   }
 
-  restore(notes: Array<{ mode: BoardMode; content: string }>): void {
+  restore(notes: BoardNote[]): void {
     this.clear();
     const marks: BoardMark[] = [];
     for (const note of notes) {
+      if (note.mode === 'clear') {
+        marks.length = 0;
+        continue;
+      }
+      const emphasis = normalizeEmphasis(note.emphasis);
+      const math = note.mode !== 'plot' && isBoardMath(note.content, emphasis);
       const layout = layoutBoardMark(note.mode, note.content);
       const top = nextTop(marks);
       marks.push({
         id: String(this.nextId++),
         mode: note.mode,
         content: note.content,
+        emphasis,
+        math,
+        current: false,
         lines: layout.lines,
         revealed: layout.lines.join('\n'),
         revealedLines: [...layout.lines],
@@ -120,8 +161,12 @@ function nextTop(marks: BoardMark[]): number {
   return last.top + last.height + BOARD_MARK_GAP;
 }
 
-function revealProgress(mode: BoardMode, progress: number): number {
-  if (mode === 'text') {
+function clearCurrent(marks: BoardMark[]): BoardMark[] {
+  return marks.map((mark) => (mark.current ? { ...mark, current: false } : mark));
+}
+
+function revealProgress(mode: BoardMode, math: boolean, progress: number): number {
+  if (math || mode === 'text' || mode === 'plot') {
     return progress;
   }
   return progress > 0.72 ? (progress - 0.72) / 0.28 : 0;

@@ -82,6 +82,27 @@ class EventStreamParserTest {
     }
 
     @Test
+    void acceptsClearAndEmphasisOnBoardWrite() {
+        List<TutorEvent> events = parser.push(
+                "{\"id\":\"c\",\"type\":\"board_write\",\"mode\":\"clear\"}"
+                        + "{\"id\":\"f\",\"type\":\"board_write\",\"mode\":\"text\",\"emphasis\":\"formula\","
+                        + "\"content\":\"$H\\\\psi = E\\\\psi$\"}");
+        assertEquals("clear", events.get(0).mode());
+        assertEquals("formula", events.get(1).emphasis());
+        assertTrue(events.get(1).content().contains("psi"));
+    }
+
+    @Test
+    void acceptsAPlotBoardWrite() {
+        List<TutorEvent> events = parser.push(
+                "{\"id\":\"p\",\"type\":\"board_write\",\"mode\":\"plot\","
+                        + "\"content\":{\"xMin\":0,\"xMax\":1,\"series\":[{\"expr\":\"sin(pi*x)\"}]}}");
+        assertEquals(1, events.size());
+        assertEquals("plot", events.getFirst().mode());
+        assertTrue(events.getFirst().content().contains("sin(pi*x)"));
+    }
+
+    @Test
     void leftoverPartialObjectIsDroppedOnFinish() {
         List<TutorEvent> events = new ArrayList<>();
         events.addAll(parser.push("{\"id\":\"ok\",\"type\":\"say\",\"text\":\"Go\"}{\"id\":\"cut\",\"type\":\"say\",\"te"));

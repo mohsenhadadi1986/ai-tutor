@@ -10,6 +10,9 @@ public final class BoardTexts {
 
     private static final Pattern HEADING = Pattern.compile("={2,}\\s*([^=]+?)\\s*={2,}");
     private static final Pattern LIST_SPLIT = Pattern.compile("\\s+(?=(?:[1-9]\\d?[.)]\\s+|[-•*]\\s+))");
+    private static final Pattern OUTLINE_MARK = Pattern.compile("(?:^|\\s)(?:[1-9]\\d?[.)]\\s+|[-•*]\\s+)");
+    private static final Pattern MATH_TOKEN = Pattern.compile(
+            "(?i)(?:\\\\[a-z]+|\\$|\\^[A-Za-z0-9{]|[A-Za-z]_[nijkxyz0-9]|ℏ|ħ|π|ψ|σ|∑|∫|√|\\b(?:hbar|psi|pi|omega|sigma|hamiltonian|commutator|eigen(?:value)?|ket|bra)\\b)");
 
     private BoardTexts() {}
 
@@ -22,6 +25,13 @@ public final class BoardTexts {
             items.addAll(splitLine(paragraph.trim()));
         }
         return items.stream().map(String::trim).filter(item -> !item.isEmpty()).toList();
+    }
+
+    public static boolean looksLikeMath(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        return MATH_TOKEN.matcher(text).find() || text.contains("\\(") || text.contains("\\[");
     }
 
     private static List<String> splitLine(String line) {
@@ -45,6 +55,9 @@ public final class BoardTexts {
         if (trimmed.isEmpty()) {
             return List.of();
         }
+        if (keepTogether(trimmed)) {
+            return List.of(trimmed);
+        }
         List<String> parts = new ArrayList<>();
         for (String item : LIST_SPLIT.split(trimmed)) {
             if (!item.isBlank()) {
@@ -52,5 +65,18 @@ public final class BoardTexts {
             }
         }
         return parts;
+    }
+
+    /** A single equation must not be split on {@code 1. } inside the math. Numbered outlines still split. */
+    private static boolean keepTogether(String chunk) {
+        if (!looksLikeMath(chunk)) {
+            return false;
+        }
+        Matcher marks = OUTLINE_MARK.matcher(chunk);
+        int count = 0;
+        while (marks.find()) {
+            count++;
+        }
+        return count < 2;
     }
 }

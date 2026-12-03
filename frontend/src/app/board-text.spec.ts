@@ -76,6 +76,11 @@ describe('board text layout', () => {
     );
   });
 
+  it('keeps a formula as one item', () => {
+    const formula = 'E_n = n^2 \\pi^2 \\hbar^2 / (2 m L^2)';
+    expect(splitOutlineItems(formula)).toEqual([formula]);
+  });
+
   it('reveals wrapped lines in order', () => {
     expect(revealLines(['Hello', 'world'], 0.5).join('|')).toBe('Hello');
     expect(revealLines(['Hello', 'world'], 0.6).join('|')).toBe('Hello|w');

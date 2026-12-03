@@ -1,11 +1,9 @@
 import { Injectable, signal } from '@angular/core';
-import { BoardMode } from './board.service';
+import { BoardEmphasis } from './board-math';
+import { BoardMode, BoardNote } from './board.service';
 import { RunRecord } from './code-run';
 
-export interface BoardNote {
-  mode: BoardMode;
-  content: string;
-}
+export type { BoardNote };
 
 @Injectable({ providedIn: 'root' })
 export class LessonSessionService {
@@ -27,12 +25,16 @@ export class LessonSessionService {
     this.spoken.update((items) => [...items, trimmed]);
   }
 
-  recordBoard(mode: BoardMode, content: string): void {
+  recordBoard(mode: BoardMode, content: string, emphasis?: BoardEmphasis): void {
+    if (mode === 'clear') {
+      this.boardNotes.update((items) => [...items, { mode: 'clear', content: '', emphasis: 'normal' }]);
+      return;
+    }
     const trimmed = content.trim();
     if (!trimmed) {
       return;
     }
-    this.boardNotes.update((items) => [...items, { mode, content: trimmed }]);
+    this.boardNotes.update((items) => [...items, { mode, content: trimmed, emphasis: emphasis ?? 'normal' }]);
   }
 
   recordRun(record: RunRecord): void {

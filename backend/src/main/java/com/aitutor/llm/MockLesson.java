@@ -255,7 +255,11 @@ public final class MockLesson {
     }
 
     private static TutorEvent board(String id, String mode, String content, Boolean parallel) {
-        return new TutorEvent(id, "board_write", parallel, null, mode, content, null, null, null, null, null);
+        return board(id, mode, content, parallel, null);
+    }
+
+    private static TutorEvent board(String id, String mode, String content, Boolean parallel, String emphasis) {
+        return new TutorEvent(id, "board_write", parallel, null, mode, content, null, null, null, null, null, emphasis);
     }
 
     private static TutorEvent run(String id) {
@@ -270,7 +274,42 @@ public final class MockLesson {
         if (project != null && project.present()) {
             return importedProjectLesson(topic, project);
         }
+        if (isPlotTopic(topic)) {
+            return plotLesson(topic);
+        }
         return pythonHttpLesson(topic);
+    }
+
+    private static boolean isPlotTopic(String topic) {
+        if (topic == null || topic.isBlank()) {
+            return false;
+        }
+        String text = topic.toLowerCase(Locale.ROOT);
+        return text.matches("(?s).*\\b(plot|plots|graph|graphs|wavefunction|wavefunctions|psi_n)\\b.*")
+                || (text.contains("draw")
+                        && (text.contains("psi") || text.contains("well") || text.contains("curve")));
+    }
+
+    private static List<TutorEvent> plotLesson(String topic) {
+        String asked = topic == null || topic.isBlank() ? "this function" : topic.strip();
+        String plot =
+                "{\"title\":\"Infinite well\",\"xLabel\":\"x\",\"yLabel\":\"psi\",\"xMin\":0,\"xMax\":1,\"series\":["
+                        + "{\"label\":\"n=1\",\"expr\":\"sqrt(2)*sin(pi*x)\",\"color\":\"blue\"},"
+                        + "{\"label\":\"n=2\",\"expr\":\"sqrt(2)*sin(2*pi*x)\",\"color\":\"green\"},"
+                        + "{\"label\":\"V\",\"points\":[[0,3],[0,0],[1,0],[1,3]],\"color\":\"ink\"},"
+                        + "{\"label\":\"E1\",\"y\":1.5,\"style\":\"hline\",\"color\":\"orange\"}]}";
+        List<TutorEvent> events = new ArrayList<>();
+        events.add(say("plan", "You asked for " + asked + ". I will draw the first two wavefunctions on the board."));
+        events.add(board("plan-board", "text", "psi_n(x) on [0, 1]", true, "definition"));
+        events.add(board("plan-eq", "text", "$\\psi_n = \\sqrt{2}\\sin(n\\pi x)$", true, "formula"));
+        events.add(say(
+                "plot-say",
+                "n equals 1 is the ground state. n equals 2 has a node in the middle. The walls are the potential, and the orange line is the first energy."));
+        events.add(board("well-plot", "plot", plot, true));
+        events.add(say(
+                "wrap",
+                "The board is the picture. Higher n oscillates faster and sits at a higher energy."));
+        return List.copyOf(events);
     }
 
     private static List<TutorEvent> importedProjectLesson(String topic, StudentProject project) {
@@ -519,25 +558,27 @@ public final class MockLesson {
         String goal = asked.replaceAll("[.]+$", "");
         List<TutorEvent> events = new ArrayList<>();
         events.add(say("plan", openingLine(goal)));
-        events.add(board("plan-board", "text", "HTTP API outline", true));
+        events.add(board("plan-board", "text", "HTTP API outline", true, "definition"));
         events.add(board("plan-1", "text", "1. Request to handler", true));
         events.add(board("plan-2", "text", "2. JSON status 200", true));
         events.add(board("plan-3", "text", "3. You add a new path", true));
+        events.add(board("arch-clear", "clear", "", null));
         events.add(say(
                 "arch",
                 "A client sends a request. A handler reads the method and path. It returns a status code and a JSON body."));
-        events.add(board("box-req", "box", "GET /hello", true));
+        events.add(board("box-req", "box", "GET /hello", true, "definition"));
         events.add(board("arrow-in", "arrow", "request -> handler", true));
         events.add(board("box-handler", "box", "handler", true));
         events.add(board("arrow-out", "arrow", "handler -> JSON", true));
-        events.add(board("box-json", "box", "JSON 200", true));
+        events.add(board("box-json", "box", "JSON 200", true, "result"));
         events.add(say(
                 "basics",
                 "Four pieces: the HTTP method, the path, the status code, and JSON. GET /hello should come back 200 with a message."));
-        events.add(board("basics-method", "text", "method: GET", true));
-        events.add(board("basics-path", "text", "path: /hello", true));
-        events.add(board("basics-status", "text", "status: 200 OK", true));
-        events.add(board("basics-json", "text", "body: JSON", true));
+        events.add(board("basics-method", "text", "method: GET", true, "definition"));
+        events.add(board("basics-path", "text", "path: /hello", true, "definition"));
+        events.add(board("basics-status", "text", "status: 200 OK", true, "result"));
+        events.add(board("basics-eq", "text", "$200 \\Rightarrow \\text{success}$", true, "formula"));
+        events.add(board("basics-json", "text", "body: JSON", true, "definition"));
         events.add(say(
                 "hello-intro",
                 "I will type one Python file. handle looks at the path. call prints the status and JSON so we can see the response."));
@@ -561,6 +602,8 @@ public final class MockLesson {
         events.add(say(
                 "harder-intro",
                 "Next we read a query string. /hello?name=Mohsen should greet Mohsen. /add?a=2&b=3 should return a sum. Unknown paths stay 404."));
+        events.add(board("q-name", "text", "/hello?name=Mohsen greets Mohsen", true, "definition"));
+        events.add(board("q-add", "text", "/add?a=2&b=3 returns a sum", true, "result"));
         events.add(new TutorEvent(
                 "harder-code",
                 "editor_type",
@@ -578,11 +621,12 @@ public final class MockLesson {
         events.add(say(
                 "harder-out",
                 "200 with Hello, Mohsen. 200 with sum 5. 404 for /missing. The status line and the JSON body are the contract."));
+        events.add(board("recap-clear", "clear", "", null));
         events.add(say(
                 "recap",
                 "Recap: a request hits a path. The handler returns JSON and a status. You can add more paths the same way."));
-        events.add(board("recap-board", "text", "Recap", true));
-        events.add(board("recap-1", "text", "GET path status JSON", true));
+        events.add(board("recap-board", "text", "Recap", true, "definition"));
+        events.add(board("recap-1", "text", "GET + path → JSON + status", true, "result"));
         events.add(board("recap-2", "text", "You add /time or /square", true));
         events.add(new TutorEvent(
                 "check",

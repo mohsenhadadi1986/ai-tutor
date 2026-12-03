@@ -1,10 +1,12 @@
+import { BoardEmphasis } from './board-math';
+
 /** Lesson event. The matching Java type is `com.aitutor.event.TutorEvent`. */
 export interface TutorEvent {
   id: string;
   type: 'say' | 'board_write' | 'editor_type' | 'highlight' | 'run' | 'ask_user';
   parallelWithPrev?: boolean;
   text?: string;
-  mode?: 'text' | 'arrow' | 'box';
+  mode?: 'text' | 'arrow' | 'box' | 'clear' | 'plot';
   content?: string;
   language?: string;
   code?: string;
@@ -13,4 +15,6 @@ export interface TutorEvent {
   lines?: number[];
   /** Optional editor path so a lesson can switch files and languages. */
   file?: string;
+  /** Optional board marker color. Missing or unknown values are treated as normal. */
+  emphasis?: BoardEmphasis;
 }
