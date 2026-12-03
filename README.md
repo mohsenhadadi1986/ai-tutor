@@ -2,6 +2,18 @@
 
 When you ask the tutor to teach a topic, it plans a lesson, speaks, draws on a whiteboard, and types code. It is not limited to algorithm puzzles: a request like “I'm going to build a Java (Spring Boot) backend and an Angular frontend” gets a multi-part project lesson (outline, architecture, then files in Java and TypeScript).
 
+**Tech stack:** Angular 21 · Spring Boot 3.5 / Java 21 · PostgreSQL · Docker
+
+## Live demo
+
+[tutor.ai-eos.it](https://tutor.ai-eos.it) is the public demo. It is password-protected (nginx Basic Auth, same pattern as [family.ai-eos.it](https://family.ai-eos.it)) and runs in **mock mode** (no `LLM_API_KEY` or `TTS_API_KEY`). Ask Mohsen for the credentials. Do not put a live API key on that host until app-level auth and rate limiting exist.
+
+## Screenshots
+
+Mock mode (no LLM/TTS keys): the tutor streams a deterministic Java + Angular sample lesson.
+
+![AI Tutor classroom running a mock lesson](docs/screenshots/mock-lesson.png)
+
 ## Run with Docker
 
 ```bash
@@ -48,6 +60,7 @@ Keys stay on the backend. Never put them in the frontend or commit them.
 | `DB_URL` | `jdbc:postgresql://localhost:5432/aitutor` | JDBC URL. Compose uses `jdbc:postgresql://postgres:5432/aitutor`. |
 | `DB_USER` | `aitutor` | Postgres user. |
 | `DB_PASSWORD` | `aitutor` | Postgres password (local default only). |
+| `WS_ALLOWED_ORIGINS` | `http://localhost:4200,...` | Comma-separated `Origin` headers allowed for `/ws/lesson`. Production example: `https://tutor.ai-eos.it`. |
 
 Copy `.env.example` to `.env` before `docker compose up`, or export the variables. On startup the backend logs LLM and TTS `provider`, the **host** of each base URL, and `model`. It never logs keys.
 
@@ -99,3 +112,7 @@ Open http://localhost:4200.
 ## Tests
 
 Commands are in `AGENTS.md`. GitHub Actions (`.github/workflows/ci.yml`) runs backend tests, frontend tests and production build, and a `docker compose build` on every push and pull request.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Copyright © 2026 Mohsen Haddadi.

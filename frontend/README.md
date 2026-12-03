@@ -1,59 +1,20 @@
 # Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.31.
+Angular 21 classroom UI for AI Tutor: topic composer, live transcript, whiteboard, Monaco editor, xterm terminal, and lesson replay.
 
-## Development server
+The browser talks to the Spring Boot backend over `/api` and `/ws/lesson`. `ng serve` proxies those paths to `http://localhost:8080` (`proxy.conf.json`). The production nginx image in this folder does the same for Docker.
 
-To start a local development server, run:
+Do not put LLM or TTS keys in frontend code. Keys stay on the backend.
 
-```bash
-ng serve
-```
+## Commands
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+npm 11.21.1 is required (npm 10 cannot install this tree):
 
 ```bash
-ng generate component component-name
+corepack npm@11.21.1 ci
+corepack npm@11.21.1 start
+corepack npm@11.21.1 test
+corepack npm@11.21.1 run build
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Open http://localhost:4200 after `start`. See the root README for Docker and the full product.

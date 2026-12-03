@@ -2,6 +2,9 @@
 # No host ports. Public traffic reaches ai-tutor-frontend via edge-nginx on network `edge`.
 # Run: docker compose -f docker-compose.prod.yml up -d --build
 # Requires: docker network `edge` (external), and .env from .env.production.example.
+#
+# Public demo safety: leave LLM_API_KEY and TTS_API_KEY empty (mock lesson + browser TTS).
+# Do not set live keys on tutor.ai-eos.it unless nginx Basic Auth AND rate limiting exist.
 
 name: ai-tutor
 
@@ -38,6 +41,7 @@ services:
     mem_reservation: 256m
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=25.0"
+      # Empty keys (the default) keep the public demo in mock mode.
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
@@ -47,6 +51,7 @@ services:
       TTS_MODEL: ${TTS_MODEL:-tts-1}
       TTS_VOICE: ${TTS_VOICE:-nova}
       TTS_PROVIDER: ${TTS_PROVIDER:-auto}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-https://tutor.ai-eos.it}
       DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/aitutor}
       DB_USER: ${DB_USER:-aitutor}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}

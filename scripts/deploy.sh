@@ -27,6 +27,18 @@ case "${password}" in
 esac
 unset password
 
+env_value() {
+  grep -E "^$1=" .env | tail -n1 | cut -d= -f2- | tr -d '"' || true
+}
+
+llm_key="$(env_value LLM_API_KEY)"
+tts_key="$(env_value TTS_API_KEY)"
+if [ -n "${llm_key}" ] || [ -n "${tts_key}" ]; then
+  echo "WARNING: LLM_API_KEY and/or TTS_API_KEY is set."
+  echo "The public demo at tutor.ai-eos.it must stay keyless (mock mode) unless nginx Basic Auth AND rate limiting are in place."
+fi
+unset llm_key tts_key
+
 if [ -n "$(git status --porcelain)" ]; then
   echo "ERROR: working tree is not clean; refusing to deploy" >&2
   git status

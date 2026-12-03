@@ -5,6 +5,6 @@ alwaysApply: false
 ---
 
 - Java 21, package `com.aitutor`. Starters: Web, WebSocket, and Validation.
-- DB2 is async persistence only. Do not call it from WebSocket, streaming, or other real-time handlers.
+- Postgres is async persistence only. Do not call it from WebSocket, streaming, or other real-time handlers.
 - Read secrets from environment variables. Never hardcode them.
 - Run `./mvnw test` from `/backend` and fix failures before finishing.

@@ -25,6 +25,7 @@ services:
       TTS_MODEL: ${TTS_MODEL:-tts-1}
       TTS_VOICE: ${TTS_VOICE:-nova}
       TTS_PROVIDER: ${TTS_PROVIDER:-auto}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200,http://localhost:8080,http://127.0.0.1:8080}
       DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/aitutor}
       DB_USER: ${DB_USER:-aitutor}
       DB_PASSWORD: ${DB_PASSWORD:-aitutor}

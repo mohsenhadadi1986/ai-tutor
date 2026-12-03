@@ -4,10 +4,10 @@
 When the user says "teach me X", the tutor explains with voice, writes on a whiteboard, types and runs code live, and can be interrupted with questions.
 
 ## Stack
-- Frontend: Angular in `/frontend`.
+- Frontend: Angular 21 in `/frontend`.
 - Backend: Spring Boot 3.5 (Java 21) in `/backend`, with Web, WebSocket, and Validation.
-- Database: DB2 (maybe for the moment postgres) only for async durable persistence. Never on the real-time path (audio, events, streaming).
-- LLM: Cursor API from the backend only. Read keys from the environment. Never commit secrets.
+- Database: PostgreSQL for async durable persistence only. Never on the real-time path (audio, events, streaming).
+- LLM: OpenAI-compatible chat completions from the backend only (OpenAI or OpenRouter via `LLM_API_KEY` / `LLM_BASE_URL`). Read keys from the environment. Never commit secrets. Empty `LLM_API_KEY` uses the mock lesson.
 
 ## Commands
 Frontend (npm 11.21.1; npm 10 cannot install this tree):

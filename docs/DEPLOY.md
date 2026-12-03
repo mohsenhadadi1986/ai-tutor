@@ -2,6 +2,16 @@
 
 This stack runs on Mohsen's Hetzner VPS (~2 vCPU / 4 GB) as user `deploy` (docker group, no sudo, git over SSH). Public HTTP/HTTPS is terminated by `edge-nginx` (compose project in [mohsenhadadi1986/deployment](https://github.com/mohsenhadadi1986/deployment), folder `proxy/`) on the external Docker network `edge`. This app does **not** publish host ports.
 
+## Public demo safety (required)
+
+The LinkedIn / public demo at **tutor.ai-eos.it** must run in **mock mode**:
+
+- Leave `LLM_API_KEY` and `TTS_API_KEY` **empty** in `/opt/apps/ai-tutor/.env`. Empty keys use the deterministic sample lesson and the browser Web Speech API.
+- Do **not** put a live OpenAI/OpenRouter key on that host unless both of these exist: nginx Basic Auth (this section) **and** application-level rate limiting. Without those, anyone who reaches `/ws/lesson` can spend the key.
+- Sit the site behind nginx Basic Auth in the **deployment** repo, same pattern as `family.ai-eos.it`. Do not edit that repo from this PR; copy the snippet below there yourself.
+
+`WS_ALLOWED_ORIGINS` defaults to `https://tutor.ai-eos.it` in `docker-compose.prod.yml`. The backend rejects `/ws/lesson` handshakes from other `Origin` headers.
+
 | Container | Role | Networks |
 | --- | --- | --- |
 | `ai-tutor-frontend` | nginx static Angular build; proxies `/api` and `/ws/lesson` | `ai-tutor-internal`, `edge` |
@@ -43,7 +53,7 @@ openssl rand -base64 32
 # paste that value into DB_PASSWORD in .env (at least 16 characters; not a placeholder)
 ```
 
-Set `LLM_*` and `TTS_*` as needed. Empty `LLM_API_KEY` uses the mock lesson. Empty `TTS_API_KEY` uses the browser Web Speech API. `.env` is gitignored.
+For the public demo, **leave `LLM_API_KEY` and `TTS_API_KEY` empty** (mock mode). Do not fill them unless nginx Basic Auth **and** rate limiting are in place. `WS_ALLOWED_ORIGINS` must stay `https://tutor.ai-eos.it`. `.env` is gitignored.
 
 ## 4 — GitHub Actions secrets
 
@@ -58,9 +68,23 @@ In this repo (**Settings → Secrets and variables → Actions**), add the **sam
 
 The workflow SSHs and runs `cd /opt/apps/ai-tutor && ./scripts/deploy.sh`. It does not run until CI on `main` has succeeded (or you use **Run workflow**).
 
-## 5 — TLS and edge-nginx (deployment repo)
+## 5 — TLS, Basic Auth, and edge-nginx (deployment repo)
 
-Certificates live in the existing `quickdish_letsencrypt_data` volume. Issue a cert for the new hostname (from the QuickDish certbot profile, same pattern as `family.ai-eos.it`), then add a site file in `/opt/apps/deployment/proxy/conf.d/` that proxies **only** to `ai-tutor-frontend:80` and forwards WebSocket upgrades. Sketch (adjust to match current snippets):
+Certificates live in the existing `quickdish_letsencrypt_data` volume. Issue a cert for the new hostname (from the QuickDish certbot profile, same pattern as `family.ai-eos.it`).
+
+Basic Auth files live **outside** git, same host path the edge-nginx container already mounts as `/etc/nginx/htpasswd/` (see [deployment/proxy/README.md](https://github.com/mohsenhadadi1986/deployment/blob/main/proxy/README.md)). `nginx:1.31.4` workers run as uid/gid **101**. Create a tutor htpasswd (do this on the VPS; pick your own username/password):
+
+```bash
+sudo apt-get install -y apache2-utils   # provides htpasswd, if missing
+sudo mkdir -p /opt/apps/edge-proxy/htpasswd
+sudo htpasswd -cB /opt/apps/edge-proxy/htpasswd/tutor YOUR_USERNAME
+sudo chown 101:101 /opt/apps/edge-proxy/htpasswd/tutor
+sudo chmod 640 /opt/apps/edge-proxy/htpasswd/tutor
+```
+
+`-c` creates the file (omit it to add another user). `-B` is bcrypt. The directory is already 755 so uid 101 can traverse it; the file must be 640.
+
+Then add a site file in `/opt/apps/deployment/proxy/conf.d/` (for example `tutor.conf`) that proxies **only** to `ai-tutor-frontend:80`, requires Basic Auth on every location (including `/ws/lesson`), and forwards WebSocket upgrades. Sketch (adjust to match current snippets; this is the `family.ai-eos.it` pattern plus the WebSocket headers this app needs):
 
 ```nginx
 map $http_upgrade $tutor_connection_upgrade {
@@ -93,6 +117,8 @@ server {
     set $tutor_upstream ai-tutor-frontend:80;
 
     location / {
+        auth_basic           "AI Tutor demo";
+        auth_basic_user_file /etc/nginx/htpasswd/tutor;
         proxy_pass http://$tutor_upstream;
         include /etc/nginx/snippets/proxy-headers.conf;
         proxy_set_header Upgrade $http_upgrade;
@@ -104,6 +130,8 @@ server {
 }
 ```
 
+Browsers reuse the Basic Auth credentials for same-origin WebSocket upgrades, so one `location /` is enough if it also proxies `/ws/lesson`.
+
 Reload after `nginx -t`:
 
 ```bash
@@ -112,7 +140,7 @@ git pull --ff-only
 docker exec edge-nginx nginx -t && docker exec edge-nginx nginx -s reload
 ```
 
-That change belongs in the **deployment** repo, not this one.
+That change belongs in the **deployment** repo, not this one. This PR does not edit it.
 
 ## 6 — First manual deploy
 
