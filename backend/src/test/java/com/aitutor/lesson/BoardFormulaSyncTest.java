@@ -49,6 +49,19 @@ class BoardFormulaSyncTest {
     }
 
     @Test
+    void ignoresTheFullHttpQueryLessonLine() {
+        List<TutorEvent> group = List.of(say(
+                "s",
+                "Next we read a query string. /hello?name=Mohsen should greet Mohsen. /add?a=2&b=3 should return a sum. Unknown paths stay 404."));
+        List<TutorEvent> out = sync.apply(group);
+        assertEquals(1, out.size());
+        assertTrue(out.stream().noneMatch(event -> "board_write".equals(event.type())));
+        assertTrue(BoardFormulaSync.extract(
+                        "/hello?name=Mohsen should greet Mohsen. /add?a=2&b=3 should return a sum.")
+                .isEmpty());
+    }
+
+    @Test
     void extractsDollarAndCommutatorForms() {
         assertTrue(BoardFormulaSync.extract("Write $\\hat{H}\\psi = E\\psi$ on the board.").stream()
                 .anyMatch(item -> item.contains("psi") || item.contains("\\psi") || item.contains("H")));

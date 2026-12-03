@@ -15,6 +15,8 @@ describe('board math', () => {
     expect(looksLikeMath('GET /hello')).toBe(false);
     expect(looksLikeMath('=== LESSON OUTLINE === 1. Insert 2. Search')).toBe(false);
     expect(looksLikeMath('/hello?name=Mohsen should greet Mohsen')).toBe(false);
+    expect(isBoardMath('name=Mohsen should greet Mohsen', 'formula')).toBe(false);
+    expect(isBoardMath('a=2&b=3 should return a sum', 'formula')).toBe(false);
     expect(looksLikeMath('hello_api.py')).toBe(false);
     expect(looksLikeMath('H psi = E psi')).toBe(true);
   });

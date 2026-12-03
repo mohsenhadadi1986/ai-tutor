@@ -37,6 +37,15 @@ class MockLessonTest {
         assertTrue(events.stream().anyMatch(event -> "hello-run".equals(event.id())));
         assertTrue(events.stream().anyMatch(event -> "harder-run".equals(event.id())));
         assertTrue(events.stream()
+                .anyMatch(event -> "q-name".equals(event.id()) && event.content().contains("/hello?name=Mohsen")));
+        assertTrue(events.stream()
+                .anyMatch(event -> "q-add".equals(event.id()) && event.content().contains("/add?a=2&b=3")));
+        assertTrue(events.stream()
+                .filter(event -> "board_write".equals(event.type()))
+                .noneMatch(event -> "formula".equals(event.emphasis())
+                        && event.content() != null
+                        && (event.content().contains("name=Mohsen") || event.content().contains("a=2&b=3"))));
+        assertTrue(events.stream()
                 .anyMatch(event -> "ask_user".equals(event.type()) && event.text().contains("/time")));
         assertFalse(events.stream()
                 .anyMatch(event -> event.code() != null && (event.code().contains("/time") || event.code().contains("/square"))));

@@ -11,14 +11,27 @@ export function normalizeEmphasis(value?: string | null): BoardEmphasis {
 }
 
 export function looksLikeMath(text: string): boolean {
-  if (!text) {
+  if (!text || looksLikeQuery(text)) {
     return false;
   }
   return MATH_TOKEN.test(text) || text.includes('\\(') || text.includes('\\[');
 }
 
-export function isBoardMath(content: string, emphasis?: string | null): boolean {
-  return normalizeEmphasis(emphasis) === 'formula' || looksLikeMath(content);
+/** Query strings and URL params must stay handwriting, never KaTeX. */
+export function looksLikeQuery(text: string): boolean {
+  if (!text) {
+    return false;
+  }
+  return /[?&]/.test(text) || /^\s*\//.test(text) || /\bhttps?:\/\//i.test(text);
+}
+
+export function isBoardMath(content: string, _emphasis?: string | null): boolean {
+  if (!content || looksLikeQuery(content)) {
+    return false;
+  }
+  // Formula emphasis only colors the marker; KaTeX needs a real math token so
+  // query assignments like "name=Mohsen should greet" stay readable handwriting.
+  return looksLikeMath(content);
 }
 
 export function toDisplayLatex(content: string): string {

@@ -48,6 +48,10 @@ class LessonServiceTest {
                 socket.eventTypes()
                         .containsAll(List.of("say", "board_write", "editor_type", "highlight", "run", "ask_user")));
         assertTrue(socket.files().contains("examples/hello_api.py"));
+        assertTrue(socket.boardContents().stream().anyMatch(content -> content.contains("/hello?name=Mohsen")));
+        assertTrue(socket.boardContents().stream()
+                .noneMatch(content -> content.contains("Mohsenshouldgreet")
+                        || content.equals("name=Mohsen should greet Mohsen")));
         assertTrue(socket.files().stream().noneMatch(file -> file.contains("GreetingController")));
         assertTrue(socket.files().stream().noneMatch(file -> file.contains("two_sum")));
     }

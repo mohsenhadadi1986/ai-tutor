@@ -48,7 +48,7 @@ export class BoardPane {
         }
         const target = root.querySelector<HTMLElement>('.mark.current');
         if (current && target) {
-          target.scrollIntoView({ block: 'center', behavior: 'smooth', inline: 'nearest' });
+          scrollChildIntoPane(root, target);
         }
       });
     });
@@ -69,4 +69,14 @@ export class BoardPane {
   protected toggleFullscreen(): void {
     this.chrome.toggleFullscreen('board');
   }
+}
+
+/** Scroll inside the board scroller only — scrollIntoView also moves the page. */
+function scrollChildIntoPane(root: HTMLElement, target: HTMLElement): void {
+  const rootRect = root.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const delta = targetRect.top + targetRect.height / 2 - (rootRect.top + rootRect.height / 2);
+  const max = Math.max(0, root.scrollHeight - root.clientHeight);
+  const top = Math.max(0, Math.min(max, root.scrollTop + delta));
+  root.scrollTo({ top, behavior: 'smooth' });
 }

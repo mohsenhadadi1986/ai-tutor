@@ -602,6 +602,8 @@ public final class MockLesson {
         events.add(say(
                 "harder-intro",
                 "Next we read a query string. /hello?name=Mohsen should greet Mohsen. /add?a=2&b=3 should return a sum. Unknown paths stay 404."));
+        events.add(board("q-name", "text", "/hello?name=Mohsen greets Mohsen", true, "definition"));
+        events.add(board("q-add", "text", "/add?a=2&b=3 returns a sum", true, "result"));
         events.add(new TutorEvent(
                 "harder-code",
                 "editor_type",

@@ -147,6 +147,17 @@ describe('BoardService', () => {
     expect(board.marks()[0].content).toBe('New');
   });
 
+  it('does not render query strings as math even with formula emphasis', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const pending = board.write('text', 'name=Mohsen should greet Mohsen', 80, { emphasis: 'formula' });
+    await vi.advanceTimersByTimeAsync(80);
+    await pending;
+    expect(board.marks()[0].math).toBe(false);
+    expect(board.marks()[0].emphasis).toBe('formula');
+    expect(board.marks()[0].revealed).toBe('name=Mohsen should greet Mohsen');
+  });
+
   it('marks the current item and can join a parallel group', async () => {
     vi.useFakeTimers();
     const board = new BoardService();

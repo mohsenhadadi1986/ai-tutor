@@ -65,6 +65,7 @@ html,
 body {
   height: 100%;
   margin: 0;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif;

@@ -19,7 +19,7 @@ public final class BoardFormulaSync {
     private static final Pattern LATEX_DELIM =
             Pattern.compile("\\\\\\(([\\s\\S]+?)\\\\\\)|\\\\\\[([\\s\\S]+?)\\\\\\]");
     private static final Pattern EQUATION = Pattern.compile(
-            "(?<![A-Za-z0-9_])([A-Za-z\\\\][A-Za-z0-9_\\\\{}|^]*(?:\\([^)]{0,32}\\))?\\s*=\\s*[^.;]{1,180})");
+            "(?<![A-Za-z0-9_?&/=])([A-Za-z\\\\][A-Za-z0-9_\\\\{}|^]*(?:\\([^)]{0,32}\\))?\\s*=\\s*[^.;]{1,180})");
     private static final Pattern COMMUTATOR =
             Pattern.compile("\\[[^\\[\\]]{1,32},\\s*[^\\[\\]]{1,32}\\](?:\\s*=\\s*[^.;]{1,100})?");
 
@@ -152,6 +152,9 @@ public final class BoardFormulaSync {
     }
 
     private static boolean isFormula(String text) {
+        if (queryLike(text) || proseAssignment(text)) {
+            return false;
+        }
         if (BoardTexts.looksLikeMath(text)) {
             return !numericAssignment(text);
         }
@@ -159,6 +162,27 @@ public final class BoardFormulaSync {
             return true;
         }
         return false;
+    }
+
+    /** Query strings and URL params are not equations, even when they contain '='. */
+    static boolean queryLike(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        return text.indexOf('?') >= 0
+                || text.indexOf('&') >= 0
+                || text.startsWith("/")
+                || text.matches("(?i).*\\b(?:https?://|www\\.).*");
+    }
+
+    /** "name=Mohsen should greet" is English, not math. */
+    static boolean proseAssignment(String text) {
+        int eq = text.indexOf('=');
+        if (eq < 0) {
+            return false;
+        }
+        String rhs = text.substring(eq + 1).trim();
+        return rhs.matches("(?i)[A-Za-z][A-Za-z0-9]{0,24}(?:\\s+[A-Za-z][A-Za-z0-9']*){1,12}");
     }
 
     private static boolean numericAssignment(String text) {
