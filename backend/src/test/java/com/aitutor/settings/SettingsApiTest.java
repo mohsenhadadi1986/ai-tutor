@@ -246,7 +246,7 @@ class SettingsApiTest {
 
     private <T> ResponseEntity<T> exchange(HttpMethod method, String url, Object body, Class<T> type) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth("test-admin-token");
+        headers.add("X-Admin-Token", "test-admin-token");
         return http.exchange(url, method, new HttpEntity<>(body, headers), type);
     }
 }

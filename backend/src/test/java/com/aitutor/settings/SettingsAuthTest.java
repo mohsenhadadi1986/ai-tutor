@@ -85,6 +85,26 @@ class SettingsAuthTest {
     }
 
     @Test
+    void xAdminTokenWorksAlongsideBasicAuthorization() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Authorization", "Basic dXNlcjpwYXNz");
+        headers.add("X-Admin-Token", "test-admin-token");
+        ResponseEntity<JsonNode> response =
+                http.exchange("/api/admin/settings", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertTrue(response.getBody().path("encryptionReady").asBoolean());
+    }
+
+    @Test
+    void bearerAuthorizationRemainsAFallback() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("test-admin-token");
+        ResponseEntity<JsonNode> response =
+                http.exchange("/api/admin/settings", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
     void putBodyIsNotLoggedAsSuccessWithoutAuth() {
         ResponseEntity<JsonNode> response = http.exchange(
                 "/api/admin/settings",

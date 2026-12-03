@@ -44,7 +44,7 @@ class SettingsEncryptionMissingTest {
     @Test
     void refusesSecretsAndExplainsHowToGenerateTheKey() {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth("test-admin-token");
+        headers.add("X-Admin-Token", "test-admin-token");
         ResponseEntity<JsonNode> get =
                 http.exchange("/api/admin/settings", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
         assertEquals(HttpStatus.OK, get.getStatusCode());
@@ -66,7 +66,7 @@ class SettingsEncryptionMissingTest {
     @Test
     void stillSavesNonSecretsWithoutAnEncryptionKey() {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth("test-admin-token");
+        headers.add("X-Admin-Token", "test-admin-token");
         ResponseEntity<JsonNode> put = http.exchange(
                 "/api/admin/settings",
                 HttpMethod.PUT,

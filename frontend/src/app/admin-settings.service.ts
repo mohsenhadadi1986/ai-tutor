@@ -100,7 +100,7 @@ export class AdminSettingsService {
     token: string,
     body?: unknown,
   ): Promise<T> {
-    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    const headers = new HttpHeaders({ 'X-Admin-Token': token });
     try {
       if (method === 'GET') {
         return await firstValueFrom(this.http.get<T>(url, { headers }));
