@@ -33,6 +33,17 @@ class ConnectionTesterTest {
     }
 
     @Test
+    void completionContentReadsSseLessonJson() {
+        ObjectMapper mapper = new ObjectMapper();
+        String lesson = "[{\"id\":\"t1\",\"type\":\"say\",\"text\":\"ok\"}]";
+        String sse = "data: {\"choices\":[{\"delta\":{\"content\":" + mapper.valueToTree(lesson) + "}}]}\n";
+        assertEquals(lesson, ConnectionTester.completionContent(mapper, sse));
+        String json = "{\"choices\":[{\"message\":{\"content\":" + mapper.valueToTree(lesson) + "}}]}";
+        assertEquals(lesson, ConnectionTester.completionContent(mapper, json));
+        assertEquals("{\"id\":\"ok\"}", ConnectionTester.completionContent(mapper, "{\"id\":\"ok\"}"));
+    }
+
+    @Test
     void ttsWithoutKeyUsesBrowser() {
         var result = tester.testTts(new TtsProperties("", "https://api.openai.com/v1", "tts-1", "nova", "auto"));
         assertTrue(result.ok());

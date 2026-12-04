@@ -13,6 +13,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import com.aitutor.llm.LlmErrors;
+import com.aitutor.llm.LlmException;
 import com.aitutor.llm.LlmProvider;
 import com.aitutor.llm.MockLlmProvider;
 import com.aitutor.project.ImportedFile;
@@ -42,6 +44,9 @@ class LessonServiceTest {
         List<String> types = socket.messageTypes();
         assertEquals("session", types.getFirst());
         assertEquals("done", types.getLast());
+        assertTrue(types.contains("progress"));
+        assertTrue(socket.progressStages().contains("planning"));
+        assertTrue(socket.progressStages().contains("writing_board"));
         assertTrue(socket.eventTexts().stream().anyMatch(text -> text.contains("You said: the HTTP response")));
         assertTrue(socket.eventCount() >= 8);
         assertTrue(
@@ -193,6 +198,33 @@ class LessonServiceTest {
     }
 
     @Test
+    void mapsProviderCreditErrorsToATypedMessage() throws Exception {
+        LlmProvider llm = (topic, cancel, chunks) -> {
+            throw new LlmException(LlmErrors.INSUFFICIENT_CREDIT, LlmErrors.MSG_CREDIT, 402);
+        };
+        RecordingSocket socket = RecordingSocket.open("s-credit");
+        LessonService service = new LessonService(llm, new SessionStore(), mapper);
+        service.start(socket.session, "particle in a box");
+        socket.awaitTerminal(5);
+        JsonNode error = socket.lastOfType("error");
+        assertEquals("insufficient_credit", error.path("code").asText());
+        assertEquals("Insufficient API credit", error.path("message").asText());
+        assertTrue(!error.toString().toLowerCase().contains("sk-"));
+    }
+
+    @Test
+    void emptyModelOutputIsInvalidLessonFormat() throws Exception {
+        LlmProvider llm = (topic, cancel, chunks) -> {};
+        RecordingSocket socket = RecordingSocket.open("s-empty");
+        LessonService service = new LessonService(llm, new SessionStore(), mapper);
+        service.start(socket.session, "particle in a box");
+        socket.awaitTerminal(5);
+        JsonNode error = socket.lastOfType("error");
+        assertEquals("invalid_format", error.path("code").asText());
+        assertEquals("Model returned invalid lesson format", error.path("message").asText());
+    }
+
+    @Test
     void emptyTopicDoesNotStartASession() throws Exception {
         RecordingSocket socket = RecordingSocket.open("s3");
         LessonService service = new LessonService(new MockLlmProvider(mapper), new SessionStore(), mapper);
@@ -306,6 +338,31 @@ class LessonServiceTest {
                 Thread.sleep(15);
             }
             throw new AssertionError("Did not see event text: " + snippet);
+        }
+
+        List<String> progressStages() throws Exception {
+            List<String> stages = new ArrayList<>();
+            for (String payload : payloads) {
+                JsonNode node = mapper.readTree(payload);
+                if ("progress".equals(node.path("type").asText())) {
+                    stages.add(node.path("stage").asText());
+                }
+            }
+            return stages;
+        }
+
+        JsonNode lastOfType(String type) throws Exception {
+            JsonNode last = null;
+            for (String payload : payloads) {
+                JsonNode node = mapper.readTree(payload);
+                if (type.equals(node.path("type").asText())) {
+                    last = node;
+                }
+            }
+            if (last == null) {
+                throw new AssertionError("No message of type " + type);
+            }
+            return last;
         }
 
         private List<JsonNode> eventNodes() throws Exception {

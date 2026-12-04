@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { BoardEmphasis, isBoardMath, normalizeEmphasis } from './board-math';
+import { BoardEmphasis, boardDisplayText, isBoardMath, normalizeEmphasis } from './board-math';
 import { BOARD_MARK_GAP, BOARD_PAD_TOP, BoardMode, isNewPage, layoutBoardMark, revealLines } from './board-text';
 
 export type { BoardMode };
@@ -66,15 +66,16 @@ export class BoardService {
     const id = String(this.nextId++);
     const emphasis = normalizeEmphasis(options?.emphasis);
     const picture = mode === 'plot' || mode === 'draw' || mode === 'shape';
-    const math = !picture && isBoardMath(content, emphasis);
-    const layout = layoutBoardMark(mode, content);
+    const display = picture ? content : boardDisplayText(content);
+    const math = !picture && isBoardMath(display, emphasis);
+    const layout = layoutBoardMark(mode, display);
     this.ensureRoom(layout.height);
     const top = nextTop(this.liveMarks());
     const joinCurrent = options?.joinCurrent === true;
     const mark: BoardMark = {
       id,
       mode,
-      content,
+      content: display,
       emphasis,
       math,
       current: true,
@@ -162,8 +163,9 @@ export class BoardService {
       }
       const emphasis = normalizeEmphasis(note.emphasis);
       const picture = note.mode === 'plot' || note.mode === 'draw' || note.mode === 'shape';
-      const math = !picture && isBoardMath(note.content, emphasis);
-      const layout = layoutBoardMark(note.mode, note.content);
+      const display = picture ? note.content : boardDisplayText(note.content);
+      const math = !picture && isBoardMath(display, emphasis);
+      const layout = layoutBoardMark(note.mode, display);
       const used = pageUsed(current.marks);
       if (current.marks.length > 0 && used + layout.height > BOARD_PAGE_MAX_HEIGHT) {
         current = emptyPage(String(pages.length + 1));
@@ -173,7 +175,7 @@ export class BoardService {
       current.marks.push({
         id: String(this.nextId++),
         mode: note.mode,
-        content: note.content,
+        content: display,
         emphasis,
         math,
         current: false,

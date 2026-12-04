@@ -6,6 +6,8 @@ import { LessonSocket, openLessonSocket } from './lesson-socket';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
 import { SavedLessonsService } from './saved-lessons.service';
+import { lessonErrorMessage } from './lesson-errors';
+import { elapsedLabel, LessonProgress, progressFromServer } from './lesson-progress';
 import { TutorEvent } from './tutor-event';
 
 export type ReviewReason = 'check' | 'run_error' | 'exercise';
@@ -23,11 +25,15 @@ export class LessonClientService {
   readonly title = signal('Lesson');
   readonly sessionOpen = signal(false);
   readonly persistedId = signal('');
+  readonly progress = signal<LessonProgress | null>(null);
+  readonly elapsedLabel = signal('0s');
 
   private socket: LessonSocket | null = null;
   private live = false;
   private pendingFollowUp = false;
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private elapsedTimer: ReturnType<typeof setInterval> | null = null;
+  private progressStarted = 0;
   private readonly openSocket: LessonSocketFactory;
   private readonly saved: SavedLessonsService | null;
 
@@ -57,6 +63,7 @@ export class LessonClientService {
     this.error.set('');
     this.title.set(trimmed);
     this.persistedId.set('');
+    this.beginProgress();
     this.live = true;
     this.sessionOpen.set(true);
     this.orchestrator.beginLive();
@@ -91,6 +98,7 @@ export class LessonClientService {
 
   interrupt(): void {
     this.pendingFollowUp = false;
+    this.endProgress();
     this.clearPersistTimer();
     const socket = this.socket;
     this.socket = null;
@@ -126,6 +134,7 @@ export class LessonClientService {
       return;
     }
     this.error.set('');
+    this.beginProgress();
     this.prepareAsk();
     this.pendingFollowUp = false;
     this.socket?.send(JSON.stringify(this.snapshot(trimmed)));
@@ -163,6 +172,7 @@ export class LessonClientService {
     }
     this.error.set('');
     this.pendingFollowUp = false;
+    this.beginProgress();
     this.orchestrator.holdForFollowUp();
     this.socket?.send(JSON.stringify(this.reviewSnapshot(reason)));
   }
@@ -247,9 +257,25 @@ export class LessonClientService {
   }
 
   private handleMessage(raw: string): void {
-    let message: { type?: string; event?: TutorEvent; message?: string; sessionId?: string };
+    let message: {
+      type?: string;
+      event?: TutorEvent;
+      message?: string;
+      sessionId?: string;
+      stage?: string;
+      percent?: number;
+      code?: string;
+    };
     try {
-      message = JSON.parse(raw) as { type?: string; event?: TutorEvent; message?: string; sessionId?: string };
+      message = JSON.parse(raw) as {
+        type?: string;
+        event?: TutorEvent;
+        message?: string;
+        sessionId?: string;
+        stage?: string;
+        percent?: number;
+        code?: string;
+      };
     } catch {
       return;
     }
@@ -258,20 +284,29 @@ export class LessonClientService {
       this.persistFiles();
       return;
     }
+    if (message.type === 'progress') {
+      this.progress.set(progressFromServer(message));
+      if (!this.progressStarted) {
+        this.beginProgress(false);
+      }
+      return;
+    }
     if (message.type === 'event' && message.event) {
       this.orchestrator.enqueue(message.event);
       return;
     }
     if (message.type === 'done') {
+      this.endProgress();
       this.orchestrator.endLive();
       return;
     }
     if (message.type === 'error') {
-      this.fail(message.message || 'The tutor could not finish this lesson.');
+      this.fail(lessonErrorMessage(message.code, message.message));
     }
   }
 
   private fail(message: string): void {
+    this.endProgress();
     this.error.set(message);
     this.live = false;
     this.sessionOpen.set(false);
@@ -279,5 +314,33 @@ export class LessonClientService {
     this.orchestrator.endLive();
     this.socket?.close();
     this.socket = null;
+  }
+
+  private beginProgress(reset = true): void {
+    if (reset || !this.progress()) {
+      this.progress.set(progressFromServer({ stage: 'planning' }));
+    }
+    if (reset || !this.progressStarted) {
+      this.progressStarted = Date.now();
+      this.elapsedLabel.set('0s');
+    }
+    this.clearElapsed();
+    this.elapsedTimer = setInterval(() => {
+      this.elapsedLabel.set(elapsedLabel(this.progressStarted, Date.now()));
+    }, 250);
+  }
+
+  private endProgress(): void {
+    this.progress.set(null);
+    this.progressStarted = 0;
+    this.elapsedLabel.set('0s');
+    this.clearElapsed();
+  }
+
+  private clearElapsed(): void {
+    if (this.elapsedTimer != null) {
+      clearInterval(this.elapsedTimer);
+      this.elapsedTimer = null;
+    }
   }
 }

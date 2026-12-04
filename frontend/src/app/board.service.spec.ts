@@ -195,4 +195,24 @@ describe('BoardService', () => {
     board.clearCurrent();
     expect(board.marks().every((mark) => !mark.current)).toBe(true);
   });
+
+  it('keeps Energy scale, Radial eq, and z-axis as handwriting with spaces', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    for (const label of ['Energy scale', '$Radial eq$', 'z-axis'] as const) {
+      const pending = board.write('text', label, 80, { emphasis: 'formula' });
+      await vi.advanceTimersByTimeAsync(80);
+      await pending;
+    }
+    const [energy, radial, axis] = board.marks();
+    expect(energy.math).toBe(false);
+    expect(energy.revealed).toContain('Energy scale');
+    expect(energy.revealed).not.toContain('Energyscale');
+    expect(radial.math).toBe(false);
+    expect(radial.revealed).toMatch(/Radial\s+eq/);
+    expect(radial.revealed).not.toContain('Radialeq');
+    expect(axis.math).toBe(false);
+    expect(axis.revealed).toBe('z-axis');
+    expect(axis.revealed).not.toBe('z-axit');
+  });
 });

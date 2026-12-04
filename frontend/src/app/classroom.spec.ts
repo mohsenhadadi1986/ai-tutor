@@ -84,6 +84,8 @@ describe('Classroom', () => {
             error: signal(''),
             title: signal('Lesson'),
             sessionOpen,
+            progress: signal(null),
+            elapsedLabel: signal('0s'),
             rememberLesson: vi.fn(),
           },
         },

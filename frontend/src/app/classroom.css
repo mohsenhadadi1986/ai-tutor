@@ -395,6 +395,34 @@ a:focus-visible {
   flex: 0 0 auto;
 }
 
+.gen {
+  margin: 0;
+  padding: 4px 12px 8px;
+  flex: 0 0 auto;
+}
+
+.gen p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.gen-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 80%, transparent);
+  overflow: hidden;
+}
+
+.gen-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
 .backdrop {
   display: none;
   position: fixed;

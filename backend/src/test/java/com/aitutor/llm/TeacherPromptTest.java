@@ -26,6 +26,8 @@ class TeacherPromptTest {
         assertTrue(system.contains("wavefunction") || system.contains("graph/plot") || system.contains("draw a graph"));
         assertTrue(system.contains("sqrt(2)*sin"));
         assertFalse(system.contains("under 40 characters"));
+        assertTrue(system.contains("energy scale") || system.contains("do not wrap ordinary"));
+        assertTrue(system.contains("z-axis"));
     }
 
     @Test

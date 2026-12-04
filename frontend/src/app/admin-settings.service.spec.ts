@@ -62,8 +62,13 @@ describe('AdminSettingsService', () => {
     expect(testReq.request.headers.get('X-Admin-Token')).toBe('admin-token');
     expect(testReq.request.headers.has('Authorization')).toBe(false);
     expect(testReq.request.body).toEqual({ service: 'llm', values: { LLM_API_KEY: 'sk-new' } });
-    testReq.flush({ ok: true, service: 'llm', message: 'Connection succeeded (HTTP 200).' });
-    await expect(tested).resolves.toMatchObject({ ok: true, service: 'llm' });
+    testReq.flush({
+      ok: true,
+      service: 'llm',
+      message: 'Passed in 12 ms. Lesson JSON is valid.',
+      latencyMs: 12,
+    });
+    await expect(tested).resolves.toMatchObject({ ok: true, service: 'llm', latencyMs: 12 });
     http.verify();
   });
 

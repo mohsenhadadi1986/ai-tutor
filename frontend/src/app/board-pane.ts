@@ -2,6 +2,13 @@ import { afterNextRender, Component, computed, effect, ElementRef, inject, signa
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { DrawView, drawView } from './board-draw';
 import { fallbackMathHtml, renderBoardMath } from './board-math';
+import {
+  BOARD_ZOOM_DEFAULT,
+  clampBoardZoom,
+  pinchBoardZoom,
+  pointerDistance,
+  stepBoardZoom,
+} from './board-zoom';
 import { PlotView, plotView } from './board-plot';
 import { BoardService } from './board.service';
 import { ClassroomService } from './classroom.service';
@@ -17,8 +24,19 @@ export class BoardPane {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly host = viewChild<ElementRef<HTMLElement>>('host');
+  private readonly paper = viewChild<ElementRef<HTMLElement>>('paper');
   private readonly math = signal<Map<string, SafeHtml>>(new Map());
   private readonly pendingMath = new Set<string>();
+  protected readonly zoom = signal(BOARD_ZOOM_DEFAULT);
+  protected readonly baseW = signal(0);
+  protected readonly spaceW = signal(0);
+  protected readonly spaceH = signal(0);
+  protected readonly useCssZoom =
+    typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('zoom', '1');
+  protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100) + '%');
+  private readonly pointers = new Map<number, { clientX: number; clientY: number }>();
+  private pinchStartZoom = BOARD_ZOOM_DEFAULT;
+  private pinchStartDistance = 0;
   protected readonly marks = this.board.marks;
   protected readonly pages = this.board.pages;
   protected readonly viewIndex = this.board.viewIndex;
@@ -66,6 +84,13 @@ export class BoardPane {
         }
       });
     });
+    effect(() => {
+      this.zoom();
+      this.marks();
+      this.pages();
+      this.viewIndex();
+      queueMicrotask(() => this.measureZoomSpace());
+    });
   }
 
   protected mathHtml(id: string): SafeHtml {
@@ -108,6 +133,82 @@ export class BoardPane {
 
   protected toggleFullscreen(): void {
     this.chrome.toggleFullscreen('board');
+  }
+
+  protected zoomIn(): void {
+    this.setZoom(stepBoardZoom(this.zoom(), 1));
+  }
+
+  protected zoomOut(): void {
+    this.setZoom(stepBoardZoom(this.zoom(), -1));
+  }
+
+  protected fitWidth(): void {
+    this.setZoom(BOARD_ZOOM_DEFAULT);
+  }
+
+  protected onWheel(event: WheelEvent): void {
+    if (!event.ctrlKey && !event.metaKey) {
+      return;
+    }
+    event.preventDefault();
+    const direction: 1 | -1 = event.deltaY < 0 ? 1 : -1;
+    this.setZoom(stepBoardZoom(this.zoom(), direction));
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    this.pointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()];
+      this.pinchStartDistance = pointerDistance(a, b);
+      this.pinchStartZoom = this.zoom();
+    }
+  }
+
+  protected onPointerMove(event: PointerEvent): void {
+    if (!this.pointers.has(event.pointerId)) {
+      return;
+    }
+    this.pointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+    if (this.pointers.size !== 2 || this.pinchStartDistance <= 0) {
+      return;
+    }
+    event.preventDefault();
+    const [a, b] = [...this.pointers.values()];
+    this.setZoom(pinchBoardZoom(this.pinchStartZoom, this.pinchStartDistance, pointerDistance(a, b)));
+  }
+
+  protected onPointerUp(event: PointerEvent): void {
+    this.pointers.delete(event.pointerId);
+    if (this.pointers.size < 2) {
+      this.pinchStartDistance = 0;
+    }
+  }
+
+  private setZoom(value: number): void {
+    this.zoom.set(clampBoardZoom(value));
+  }
+
+  private measureZoomSpace(): void {
+    if (this.useCssZoom) {
+      return;
+    }
+    const scroller = this.scroller()?.nativeElement;
+    const paper = this.paper()?.nativeElement;
+    if (!scroller || !paper) {
+      return;
+    }
+    const z = this.zoom();
+    const width = scroller.clientWidth;
+    this.baseW.set(width);
+    requestAnimationFrame(() => {
+      const live = this.paper()?.nativeElement;
+      if (!live) {
+        return;
+      }
+      this.spaceW.set(Math.ceil(width * z));
+      this.spaceH.set(Math.ceil(live.scrollHeight * z));
+    });
   }
 }
 

@@ -50,6 +50,10 @@ describe('turnStatus', () => {
       kind: 'thinking',
       label: 'Thinking',
     });
+    expect(turnStatus({ ...idle, sessionOpen: true, progressLabel: 'Writing board...' })).toEqual({
+      kind: 'thinking',
+      label: 'Writing board...',
+    });
     expect(turnStatus({ ...idle, sessionOpen: true })).toEqual({ kind: 'ready', label: 'Ready' });
   });
 

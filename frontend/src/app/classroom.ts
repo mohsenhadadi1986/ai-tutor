@@ -59,12 +59,15 @@ export class Classroom {
       sessionOpen: this.lessons.sessionOpen(),
       waitingForUser: this.waitingForUser(),
       pausedForStudent: this.orchestrator.pausedForStudent(),
+      progressLabel: this.progress()?.message,
     }),
   );
   private readonly talkLog = viewChild<ElementRef<HTMLElement>>('talkLog');
   protected readonly sessionOpen = this.lessons.sessionOpen;
   protected readonly listening = this.speech.listening;
   protected readonly error = this.lessons.error;
+  protected readonly progress = this.lessons.progress;
+  protected readonly elapsedLabel = this.lessons.elapsedLabel;
   protected readonly title = this.lessons.title;
   protected readonly question = signal('');
   protected readonly exporting = signal(false);

@@ -13,6 +13,8 @@ public final class BoardTexts {
     private static final Pattern OUTLINE_MARK = Pattern.compile("(?:^|\\s)(?:[1-9]\\d?[.)]\\s+|[-•*]\\s+)");
     private static final Pattern MATH_TOKEN = Pattern.compile(
             "(?i)(?:\\\\[a-z]+|\\$|\\^[A-Za-z0-9{]|[A-Za-z]_[nijkxyz0-9]|ℏ|ħ|π|ψ|σ|∑|∫|√|\\b(?:hbar|psi|pi|omega|sigma|hamiltonian|commutator|eigen(?:value)?|ket|bra)\\b)");
+    private static final Pattern PROSE_LABEL =
+            Pattern.compile("^[A-Za-z][A-Za-z0-9]*(?:[ \\-][A-Za-z][A-Za-z0-9]*)*$");
 
     private BoardTexts() {}
 
@@ -27,11 +29,49 @@ public final class BoardTexts {
         return items.stream().map(String::trim).filter(item -> !item.isEmpty()).toList();
     }
 
+    /**
+     * English labels such as "Energy scale" / "$z-axis$" are not math. KaTeX math
+     * mode drops spaces and can misspell hyphenated words.
+     */
     public static boolean looksLikeMath(String text) {
+        if (text == null || text.isBlank() || looksLikeQuery(text) || isProseLabel(text)) {
+            return false;
+        }
+        String inner = unwrapMathDelimiters(text);
+        return MATH_TOKEN.matcher(inner).find() || inner.contains("\\(") || inner.contains("\\[");
+    }
+
+    public static boolean isProseLabel(String text) {
         if (text == null || text.isBlank()) {
             return false;
         }
-        return MATH_TOKEN.matcher(text).find() || text.contains("\\(") || text.contains("\\[");
+        String inner = unwrapMathDelimiters(text);
+        return !inner.isEmpty() && PROSE_LABEL.matcher(inner).matches();
+    }
+
+    public static String unwrapMathDelimiters(String text) {
+        String value = text == null ? "" : text.trim();
+        if ((value.startsWith("$$") && value.endsWith("$$"))
+                || (value.startsWith("$") && value.endsWith("$") && value.length() >= 2)) {
+            value = value.replaceAll("^\\$+", "").replaceAll("\\$+$", "");
+        } else if (value.startsWith("\\(") && value.endsWith("\\)")) {
+            value = value.substring(2, value.length() - 2);
+        } else if (value.startsWith("\\[") && value.endsWith("\\]")) {
+            value = value.substring(2, value.length() - 2);
+        }
+        return value.trim();
+    }
+
+    public static boolean looksLikeQuery(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        String trimmed = text.trim();
+        return trimmed.indexOf('?') >= 0
+                || trimmed.indexOf('&') >= 0
+                || trimmed.startsWith("/")
+                || trimmed.toLowerCase().contains("http://")
+                || trimmed.toLowerCase().contains("https://");
     }
 
     private static List<String> splitLine(String line) {

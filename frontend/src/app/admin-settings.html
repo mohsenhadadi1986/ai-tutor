@@ -60,7 +60,12 @@
               @if (result === 'pending') {
                 <p class="test-msg">Testing…</p>
               } @else {
-                <p class="test-msg" [class.ok]="result.ok" [class.bad]="!result.ok">{{ result.message }}</p>
+                <p class="test-msg" [class.ok]="result.ok" [class.bad]="!result.ok">
+                  {{ result.message }}
+                  @if (result.latencyMs != null) {
+                    <span class="latency">({{ result.latencyMs }} ms)</span>
+                  }
+                </p>
               }
             }
           }
