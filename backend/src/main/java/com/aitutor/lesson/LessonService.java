@@ -7,6 +7,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import com.aitutor.event.TutorEvent;
+import com.aitutor.llm.LlmErrors;
+import com.aitutor.llm.LlmException;
 import com.aitutor.llm.LlmProvider;
 import com.aitutor.project.ProjectStore;
 import com.aitutor.project.StudentProject;
@@ -59,6 +61,7 @@ public class LessonService {
         recorder.started(state);
         StreamCancel cancel = state.beginTurn();
         send(socket, Map.of("type", "session", "sessionId", state.persistedId().toString(), "provider", llm.id()));
+        send(socket, LessonProgress.payload(LessonProgress.PLANNING));
         workers.execute(() -> generate(socket, state, cancel, null));
         return state;
     }
@@ -75,6 +78,7 @@ public class LessonService {
         }
         recorder.progress(state, "edit", snapshot);
         StreamCancel cancel = state.beginTurn();
+        send(socket, LessonProgress.payload(LessonProgress.PLANNING));
         workers.execute(() -> generate(socket, state, cancel, snapshot));
     }
 
@@ -87,6 +91,7 @@ public class LessonService {
         LessonSnapshot review = snapshot == null ? emptyReview() : snapshot;
         recorder.progress(state, "review", review);
         StreamCancel cancel = state.beginTurn();
+        send(socket, LessonProgress.payload(LessonProgress.PLANNING));
         workers.execute(() -> generate(socket, state, cancel, review));
     }
 
@@ -125,8 +130,13 @@ public class LessonService {
     private void generate(WebSocketSession socket, SessionState state, StreamCancel cancel, LessonSnapshot snapshot) {
         EventStreamParser parser = new EventStreamParser(mapper, new TutorEventValidator());
         EventGroupBuffer groups = new EventGroupBuffer();
+        ProgressSink progress = new ProgressSink(socket);
+        int emitted = 0;
         try {
-            LlmProvider.ChunkConsumer chunks = chunk -> emit(socket, state, cancel, groups.accept(parser.push(chunk)));
+            send(socket, LessonProgress.payload(LessonProgress.PLANNING));
+            LlmProvider.ChunkConsumer chunks = chunk -> {
+                emit(socket, state, cancel, groups.accept(parser.push(chunk)), progress);
+            };
             StudentProject project = state.project();
             if (snapshot != null && snapshot.hasReview()) {
                 llm.review(state.topic(), snapshot, project, cancel, chunks);
@@ -135,40 +145,95 @@ public class LessonService {
             } else {
                 llm.stream(state.topic(), project, cancel, chunks);
             }
-            emit(socket, state, cancel, groups.accept(parser.finish()));
-            emit(socket, state, cancel, groups.finish());
+            emitted += emit(socket, state, cancel, groups.accept(parser.finish()), progress);
+            emitted += emit(socket, state, cancel, groups.finish(), progress);
             if (!cancel.get()) {
-                send(socket, Map.of("type", "done"));
+                if (emitted + progress.emitted() == 0) {
+                    send(
+                            socket,
+                            Map.of(
+                                    "type",
+                                    "error",
+                                    "code",
+                                    LlmErrors.INVALID_FORMAT,
+                                    "message",
+                                    LlmErrors.MSG_FORMAT));
+                } else {
+                    send(socket, Map.of("type", "done"));
+                }
             }
         } catch (Exception ex) {
             if (cancel.get()) {
                 return;
             }
             log.warn("Lesson stream failed for session {}", state.id(), ex);
-            send(socket, Map.of("type", "error", "message", "The tutor could not finish this lesson. Try again."));
+            LlmException mapped = LlmErrors.fromThrowable(ex, null);
+            send(socket, Map.of("type", "error", "code", mapped.code(), "message", mapped.getMessage()));
         }
     }
 
-    private void emit(WebSocketSession socket, SessionState state, StreamCancel cancel, Iterable<TutorEvent> events)
+    private int emit(
+            WebSocketSession socket,
+            SessionState state,
+            StreamCancel cancel,
+            Iterable<TutorEvent> events,
+            ProgressSink progress)
             throws IOException {
+        int count = 0;
         for (TutorEvent event : events) {
             if (cancel.get()) {
-                return;
+                return count;
             }
             state.add(event);
             recorder.event(state, event);
+            progress.note(event);
             send(socket, Map.of("type", "event", "event", event));
+            count++;
             if (!"ask_user".equals(event.type())) {
                 continue;
             }
             String answer = state.awaitAnswer();
             if (cancel.get() || answer == null || answer.isBlank()) {
-                return;
+                return count;
             }
             TutorEvent ack = ackEvent(event.id(), answer);
             state.add(ack);
             recorder.event(state, ack);
             send(socket, Map.of("type", "event", "event", ack));
+            count++;
+        }
+        return count;
+    }
+
+    private final class ProgressSink {
+        private final WebSocketSession socket;
+        private String stage = LessonProgress.PLANNING;
+        private int emitted;
+
+        private ProgressSink(WebSocketSession socket) {
+            this.socket = socket;
+        }
+
+        void note(TutorEvent event) {
+            emitted++;
+            String next = LessonProgress.stageForEvent(event.type());
+            if (rank(next) > rank(stage)) {
+                stage = next;
+                send(socket, LessonProgress.payload(stage));
+            }
+        }
+
+        int emitted() {
+            return emitted;
+        }
+
+        private static int rank(String value) {
+            return switch (value) {
+                case LessonProgress.WRITING_BOARD -> 1;
+                case LessonProgress.WRITING_CODE -> 2;
+                case LessonProgress.CHECKING -> 3;
+                default -> 0;
+            };
         }
     }
 

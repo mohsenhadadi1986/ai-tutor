@@ -136,8 +136,14 @@ class SettingsApiTest {
         server.createContext("/v1/chat/completions", exchange -> {
             hits.incrementAndGet();
             exchange.getRequestBody().readAllBytes();
-            byte[] ok = "{\"id\":\"ok\"}".getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            String lesson =
+                    "[{\"id\":\"t1\",\"type\":\"say\",\"text\":\"ok\"},{\"id\":\"t2\",\"type\":\"board_write\",\"mode\":\"text\",\"content\":\"Energy scale\"}]";
+            String sse =
+                    "data: {\"choices\":[{\"delta\":{\"content\":"
+                            + new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(lesson)
+                            + "}}]}\n\ndata: [DONE]\n";
+            byte[] ok = sse.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
             exchange.sendResponseHeaders(200, ok.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(ok);
@@ -160,9 +166,47 @@ class SettingsApiTest {
             assertNotNull(body);
             assertTrue(body.path("ok").asBoolean());
             assertEquals("llm", body.path("service").asText());
+            assertTrue(body.path("latencyMs").asLong() >= 0);
+            assertTrue(body.path("message").asText().toLowerCase().contains("valid"));
             assertFalse(body.toString().contains("sk-test-key-aaaa"));
             assertEquals(1, hits.get());
             assertTrue(repository.findById("LLM_API_KEY").isEmpty());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void testLlmRejectsAPingThatIsNotALesson() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] ok = "{\"id\":\"ok\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, ok.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(ok);
+            }
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            ResponseEntity<JsonNode> response = exchange(
+                    HttpMethod.POST,
+                    "/api/admin/settings/test",
+                    Map.of(
+                            "service",
+                            "llm",
+                            "values",
+                            Map.of("LLM_BASE_URL", base, "LLM_API_KEY", "sk-test-key-aaaa", "LLM_PROVIDER", "auto")),
+                    JsonNode.class);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            JsonNode body = response.getBody();
+            assertNotNull(body);
+            assertFalse(body.path("ok").asBoolean());
+            assertEquals("invalid_format", body.path("code").asText());
+            assertEquals("Model returned invalid lesson format", body.path("message").asText());
+            assertFalse(body.toString().contains("sk-test-key-aaaa"));
         } finally {
             server.stop(0);
         }
@@ -194,8 +238,9 @@ class SettingsApiTest {
             assertEquals(HttpStatus.OK, response.getStatusCode());
             String text = response.getBody().toString();
             assertFalse(response.getBody().path("ok").asBoolean());
+            assertEquals("invalid_key", response.getBody().path("code").asText());
+            assertEquals("Invalid API key", response.getBody().path("message").asText());
             assertFalse(text.contains("sk-test-key-aaaa"));
-            assertTrue(text.contains("[redacted]"));
         } finally {
             server.stop(0);
         }

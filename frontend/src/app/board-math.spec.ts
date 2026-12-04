@@ -1,5 +1,13 @@
-import { fallbackMathHtml, isBoardMath, looksLikeMath, normalizeEmphasis, toDisplayLatex } from './board-math';
-import { boardWriteDuration } from './board-text';
+import {
+  fallbackMathHtml,
+  isBoardMath,
+  isProseLabel,
+  looksLikeMath,
+  normalizeEmphasis,
+  toDisplayLatex,
+  unwrapMathDelimiters,
+} from './board-math';
+import { boardWriteDuration, revealLines, wrapBoardText } from './board-text';
 
 describe('board math', () => {
   it('defaults unknown emphasis to normal', () => {
@@ -25,6 +33,44 @@ describe('board math', () => {
     expect(toDisplayLatex('$E_n = n^2 pi^2 hbar^2 / (2 m L^2)$')).toContain('\\pi');
     expect(toDisplayLatex('$E_n = n^2 pi^2 hbar^2 / (2 m L^2)$')).toContain('\\hbar');
     expect(fallbackMathHtml('<H>')).toContain('&lt;');
+  });
+
+  it('treats Energy scale as handwriting, not KaTeX', () => {
+    for (const label of ['Energy scale', '$Energy scale$']) {
+      expect(isProseLabel(label)).toBe(true);
+      expect(looksLikeMath(label)).toBe(false);
+      expect(isBoardMath(label, 'formula')).toBe(false);
+    }
+    expect(unwrapMathDelimiters('$Energy scale$')).toBe('Energy scale');
+    const lines = wrapBoardText('Energy scale');
+    expect(lines.some((line) => line.includes('Energyscale'))).toBe(false);
+    expect(lines.join(' ')).toMatch(/Energy\s+scale/);
+    expect(revealLines(['Energy scale'], 1)).toEqual(['Energy scale']);
+  });
+
+  it('treats Radial eq as handwriting, not KaTeX', () => {
+    for (const label of ['Radial eq', '$Radial eq$']) {
+      expect(isProseLabel(label)).toBe(true);
+      expect(looksLikeMath(label)).toBe(false);
+      expect(isBoardMath(label, 'formula')).toBe(false);
+    }
+    const lines = wrapBoardText('Radial eq');
+    expect(lines.some((line) => line.includes('Radialeq'))).toBe(false);
+    expect(lines.join(' ')).toMatch(/Radial\s+eq/);
+    expect(revealLines(['Radial eq'], 1)).toEqual(['Radial eq']);
+  });
+
+  it('treats z-axis as handwriting and does not misspell it as z-axit', () => {
+    for (const label of ['z-axis', '$z-axis$']) {
+      expect(isProseLabel(label)).toBe(true);
+      expect(looksLikeMath(label)).toBe(false);
+      expect(isBoardMath(label, 'formula')).toBe(false);
+    }
+    expect(unwrapMathDelimiters('$z-axis$')).toBe('z-axis');
+    expect(wrapBoardText('z-axis').join('\n')).toBe('z-axis');
+    expect(revealLines(['z-axis'], 1)).toEqual(['z-axis']);
+    expect(revealLines(['z-axis'], 1)[0]).not.toBe('z-axit');
+    expect(toDisplayLatex('$z-axis$')).toBe('z-axis');
   });
 
   it('slows writing for long formulas and keeps short labels readable', () => {

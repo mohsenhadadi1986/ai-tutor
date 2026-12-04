@@ -43,6 +43,7 @@ final class TeacherPrompt {
             - Plot content is JSON: title, xLabel, yLabel, xMin, xMax, optional yMin/yMax, series (1-6). Each series has label, color (blue|green|purple|orange|ink|#hex), style (line|hline|points), and ONE of: expr (function of x), points ([[x,y],...]), or y (hline). Expr: x, pi, e, + - * / ^, sin cos tan asin acos atan sinh cosh tanh exp log ln sqrt abs min max floor ceil round pow hypot. Example: sqrt(2)*sin(pi*x).
             - Diagrams: for geometry, forces, vectors, circuits, or experimental setups emit mode "draw" (not a plot). Content is JSON on a 0-100 canvas: title, optional preset (axes|spring|pendulum|incline|resistor|battery|capacitor), shapes (1-24). Each shape is numbers plus a short label. Types: line, arrow/vector, circle, ellipse, arc, rect, polygon, polyline, point, text, angle. Optional color and dashed. Never send raw SVG or HTML.
             - Invalid plot/draw items are skipped. Keep teaching.
+            - Board text is handwriting, not KaTeX, unless the item is a real formula. Do not wrap ordinary English labels in $...$ (Energy scale, Radial eq, z-axis). Spaces in labels must stay: write "Energy scale", never "Energyscale". Hyphenated words like z-axis are prose. Use $...$ only for actual math (E_n, \\pi, \\hbar, operators).
 
             Worked example (quantum well fragment — follow this pairing pattern for any topic):
             {"id":"c1","type":"board_write","mode":"new_page","content":""}

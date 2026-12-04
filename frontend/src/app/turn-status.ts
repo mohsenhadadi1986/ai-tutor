@@ -13,6 +13,7 @@ export interface TurnInputs {
   sessionOpen: boolean;
   waitingForUser: boolean;
   pausedForStudent: boolean;
+  progressLabel?: string | null;
 }
 
 export function turnStatus(input: TurnInputs): TurnStatus {
@@ -33,6 +34,9 @@ export function turnStatus(input: TurnInputs): TurnStatus {
   }
   if (input.playing) {
     return { kind: 'thinking', label: 'Thinking' };
+  }
+  if (input.progressLabel) {
+    return { kind: 'thinking', label: input.progressLabel };
   }
   return { kind: 'ready', label: 'Ready' };
 }

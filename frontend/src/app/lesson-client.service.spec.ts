@@ -2,7 +2,15 @@ import { LessonClientService } from './lesson-client.service';
 import { LessonSocket } from './lesson-socket';
 import { OrchestratorService } from './orchestrator.service';
 
+let active: LessonClientService | undefined;
+
 describe('LessonClientService', () => {
+  afterEach(() => {
+    active?.interrupt();
+    active = undefined;
+    vi.useRealTimers();
+  });
+
   it('sends the topic over the socket and enqueues events as they arrive', () => {
     const { client, orchestrator, socket } = setup();
 
@@ -24,6 +32,31 @@ describe('LessonClientService', () => {
     expect(orchestrator.endLive).toHaveBeenCalled();
     expect(socket.closed).toBe(false);
     expect(client.sessionOpen()).toBe(true);
+    expect(client.progress()).toBeNull();
+  });
+
+  it('shows generation progress then a typed lesson error', () => {
+    const { client, socket } = setup();
+    client.start('binary search');
+    expect(client.progress()?.message).toBe('Planning...');
+    socket.onmessage?.(
+      message({ type: 'progress', stage: 'writing_board', message: 'Writing board...', percent: 40 }),
+    );
+    expect(client.progress()).toEqual({
+      stage: 'writing_board',
+      message: 'Writing board...',
+      percent: 40,
+    });
+    socket.onmessage?.(
+      message({
+        type: 'error',
+        code: 'insufficient_credit',
+        message: 'Insufficient API credit',
+      }),
+    );
+    expect(client.error()).toBe('Insufficient API credit');
+    expect(client.progress()).toBeNull();
+    expect(client.sessionOpen()).toBe(false);
   });
 
   it('sends projectId and keeps imported files after start', () => {
@@ -236,6 +269,7 @@ function setup(): {
     runner as never,
     () => socket,
   );
+  active = client;
   return { client, orchestrator, runner, socket, editor };
 }
 

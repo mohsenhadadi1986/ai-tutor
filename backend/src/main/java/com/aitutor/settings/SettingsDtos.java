@@ -25,5 +25,9 @@ public final class SettingsDtos {
 
     public record ConnectionTestRequest(String service, Map<String, String> values) {}
 
-    public record ConnectionTestResult(boolean ok, String service, String message) {}
+    public record ConnectionTestResult(boolean ok, String service, String message, String code, Long latencyMs) {
+        public ConnectionTestResult(boolean ok, String service, String message) {
+            this(ok, service, message, null, null);
+        }
+    }
 }

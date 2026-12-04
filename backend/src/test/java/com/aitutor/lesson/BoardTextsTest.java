@@ -37,6 +37,33 @@ class BoardTextsTest {
     }
 
     @Test
+    void energyScaleIsProseNotMath() {
+        assertTrue(BoardTexts.isProseLabel("Energy scale"));
+        assertTrue(BoardTexts.isProseLabel("$Energy scale$"));
+        assertTrue(!BoardTexts.looksLikeMath("Energy scale"));
+        assertTrue(!BoardTexts.looksLikeMath("$Energy scale$"));
+        assertEquals("Energy scale", BoardTexts.unwrapMathDelimiters("$Energy scale$"));
+    }
+
+    @Test
+    void radialEqIsProseNotMath() {
+        assertTrue(BoardTexts.isProseLabel("Radial eq"));
+        assertTrue(BoardTexts.isProseLabel("$Radial eq$"));
+        assertTrue(!BoardTexts.looksLikeMath("Radial eq"));
+        assertTrue(!BoardTexts.looksLikeMath("$Radial eq$"));
+    }
+
+    @Test
+    void zAxisIsProseAndIsNotChangedToZaxit() {
+        assertTrue(BoardTexts.isProseLabel("z-axis"));
+        assertTrue(BoardTexts.isProseLabel("$z-axis$"));
+        assertTrue(!BoardTexts.looksLikeMath("z-axis"));
+        assertTrue(!BoardTexts.looksLikeMath("$z-axis$"));
+        assertEquals("z-axis", BoardTexts.unwrapMathDelimiters("$z-axis$"));
+        assertTrue(!BoardTexts.unwrapMathDelimiters("$z-axis$").equals("z-axit"));
+    }
+
+    @Test
     void stillSplitsNumberedMathSteps() {
         List<String> items = BoardTexts.splitItems("1. H psi = E psi  2. E_n = n^2 pi^2 / (2m L^2)");
         assertTrue(items.size() >= 2);

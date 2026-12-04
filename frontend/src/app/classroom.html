@@ -40,7 +40,7 @@
           type="button"
           class="stop"
           (click)="interrupt()"
-          [disabled]="!playing()"
+          [disabled]="!playing() && !sessionOpen()"
           aria-keyshortcuts="Escape Alt+I"
         >
           Interrupt
@@ -156,6 +156,14 @@
 
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (progress(); as gen) {
+    <div class="gen" role="status" aria-live="polite">
+      <div class="gen-track">
+        <span class="gen-fill" [style.width.%]="gen.percent"></span>
+      </div>
+      <p>{{ gen.message }} · {{ elapsedLabel() }}</p>
+    </div>
   }
 
   <div

@@ -23,8 +23,27 @@
       {{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}
     </button>
   </div>
-  <div #scroller class="scroller">
-    <div class="paper">
+  <div
+    #scroller
+    class="scroller"
+    (wheel)="onWheel($event)"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
+  >
+    <div
+      class="zoom-space"
+      [style.width.px]="useCssZoom ? null : spaceW() || null"
+      [style.height.px]="useCssZoom ? null : spaceH() || null"
+    >
+    <div
+      class="paper"
+      #paper
+      [style.zoom]="useCssZoom ? zoom() : null"
+      [style.width.px]="useCssZoom ? null : baseW() || null"
+      [style.transform]="useCssZoom ? null : 'scale(' + zoom() + ')'"
+    >
       @for (mark of marks(); track mark.id) {
         <article
           class="mark"
@@ -140,6 +159,7 @@
         </article>
       }
     </div>
+    </div>
   </div>
   <nav class="pager" aria-label="Board pages">
     <button type="button" class="tool" (click)="prevPage()" [disabled]="viewIndex() === 0" aria-label="Previous page">
@@ -155,6 +175,12 @@
     >
       →
     </button>
+    <span class="zoom-tools" role="group" aria-label="Board zoom">
+      <button type="button" class="tool" (click)="zoomOut()" aria-label="Zoom out">−</button>
+      <span class="zoom-label">{{ zoomPercent() }}</span>
+      <button type="button" class="tool" (click)="zoomIn()" aria-label="Zoom in">+</button>
+      <button type="button" class="tool" (click)="fitWidth()">Fit</button>
+    </span>
     @if (!followingLive()) {
       <button type="button" class="tool live" (click)="goLive()">Back to live</button>
     }

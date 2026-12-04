@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -102,20 +103,30 @@ public final class OpenAiCompatibleLlmProvider implements LlmProvider {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<InputStream> response;
+        try {
+            response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        } catch (HttpTimeoutException ex) {
+            throw new LlmException(LlmErrors.TIMEOUT, LlmErrors.MSG_TIMEOUT);
+        }
         InputStream stream = response.body();
         cancel.attach(stream);
         try (stream;
                 BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IOException("LLM HTTP " + response.statusCode() + ": " + readLimited(reader));
+                throw LlmErrors.fromHttp(response.statusCode(), readLimited(reader), properties.apiKey());
             }
             readSse(reader, cancel, chunks);
-        } catch (IOException ex) {
+        } catch (LlmException ex) {
             if (cancel.get()) {
                 return;
             }
             throw ex;
+        } catch (IOException ex) {
+            if (cancel.get()) {
+                return;
+            }
+            throw LlmErrors.fromThrowable(ex, properties.apiKey());
         }
     }
 
@@ -147,7 +158,7 @@ public final class OpenAiCompatibleLlmProvider implements LlmProvider {
         }
     }
 
-    static String contentFromSseLine(ObjectMapper mapper, String line) {
+    public static String contentFromSseLine(ObjectMapper mapper, String line) {
         if (line == null || !line.startsWith("data:")) {
             return null;
         }

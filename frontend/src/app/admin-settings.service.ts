@@ -32,6 +32,8 @@ export interface ConnectionTestResult {
   ok: boolean;
   service: string;
   message: string;
+  code?: string | null;
+  latencyMs?: number | null;
 }
 
 export class AdminSettingsError extends Error {

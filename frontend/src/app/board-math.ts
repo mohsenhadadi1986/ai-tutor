@@ -10,11 +10,39 @@ export function normalizeEmphasis(value?: string | null): BoardEmphasis {
   return EMPHASIS.includes(raw as BoardEmphasis) ? (raw as BoardEmphasis) : 'normal';
 }
 
+/**
+ * Unwrap `$...$` / `\(...\)` then decide. English labels such as
+ * "Energy scale", "Radial eq", and "z-axis" are prose: KaTeX math mode
+ * drops spaces ("Energyscale") and can turn "axis" into "axit".
+ */
+export function unwrapMathDelimiters(text: string): string {
+  let value = (text ?? '').trim();
+  if (
+    (value.startsWith('$$') && value.endsWith('$$')) ||
+    (value.startsWith('$') && value.endsWith('$') && value.length >= 2)
+  ) {
+    value = value.replace(/^\$+/, '').replace(/\$+$/, '');
+  } else if (value.startsWith('\\(') && value.endsWith('\\)')) {
+    value = value.slice(2, -2);
+  } else if (value.startsWith('\\[') && value.endsWith('\\]')) {
+    value = value.slice(2, -2);
+  }
+  return value.trim();
+}
+
+const PROSE_LABEL = /^[A-Za-z][A-Za-z0-9]*(?:[ \-][A-Za-z][A-Za-z0-9]*)*$/;
+
+export function isProseLabel(text: string): boolean {
+  const inner = unwrapMathDelimiters(text);
+  return inner.length > 0 && PROSE_LABEL.test(inner);
+}
+
 export function looksLikeMath(text: string): boolean {
-  if (!text || looksLikeQuery(text)) {
+  if (!text || looksLikeQuery(text) || isProseLabel(text)) {
     return false;
   }
-  return MATH_TOKEN.test(text) || text.includes('\\(') || text.includes('\\[');
+  const inner = unwrapMathDelimiters(text);
+  return MATH_TOKEN.test(inner) || inner.includes('\\(') || inner.includes('\\[');
 }
 
 /** Query strings and URL params must stay handwriting, never KaTeX. */
@@ -23,6 +51,11 @@ export function looksLikeQuery(text: string): boolean {
     return false;
   }
   return /[?&]/.test(text) || /^\s*\//.test(text) || /\bhttps?:\/\//i.test(text);
+}
+
+/** Prose wrapped in `$...$` is shown as handwriting without the dollars. */
+export function boardDisplayText(content: string): string {
+  return isProseLabel(content) ? unwrapMathDelimiters(content) : content;
 }
 
 export function isBoardMath(content: string, _emphasis?: string | null): boolean {
