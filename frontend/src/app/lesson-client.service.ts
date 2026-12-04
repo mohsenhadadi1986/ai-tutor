@@ -8,9 +8,10 @@ import { OrchestratorService } from './orchestrator.service';
 import { SavedLessonsService } from './saved-lessons.service';
 import { lessonErrorMessage } from './lesson-errors';
 import { elapsedLabel, LessonProgress, progressFromServer } from './lesson-progress';
+import { clipRunOutput, formatRunResult } from './code-run';
 import { TutorEvent } from './tutor-event';
 
-export type ReviewReason = 'check' | 'run_error' | 'exercise';
+export type ReviewReason = 'check' | 'run_error' | 'exercise' | 'run_result';
 
 export type LessonSocketFactory = (url?: string) => LessonSocket;
 
@@ -47,6 +48,7 @@ export class LessonClientService {
   ) {
     this.openSocket = openSocket ?? openLessonSocket;
     this.saved = saved ?? null;
+    this.orchestrator.setLiveRunHandler((record) => this.reportRun(record));
     if (typeof this.editor.onPersistFiles === 'function') {
       this.editor.onPersistFiles(() => this.schedulePersistFiles());
     }
@@ -170,6 +172,17 @@ export class LessonClientService {
       this.error.set('Start a lesson before asking the tutor to check your code.');
       return;
     }
+    this.sendReview(reason);
+  }
+
+  reportRun(record: { status: string }): void {
+    if (!this.canAsk() || record.status === 'cancelled' || this.pendingFollowUp) {
+      return;
+    }
+    this.sendReview('run_result');
+  }
+
+  private sendReview(reason: ReviewReason): void {
     this.error.set('');
     this.pendingFollowUp = false;
     this.beginProgress();
@@ -246,9 +259,11 @@ export class LessonClientService {
         ? {
             path: lastRun.path,
             language: lastRun.language,
-            stdout: lastRun.stdout,
-            stderr: lastRun.stderr,
+            stdout: clipRunOutput(lastRun.stdout, 2000),
+            stderr: clipRunOutput(lastRun.stderr, 2000),
             status: lastRun.status,
+            figureCount: lastRun.figureCount ?? 0,
+            summary: formatRunResult(lastRun),
           }
         : null,
       board: this.session.boardNotes(),

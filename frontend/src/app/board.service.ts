@@ -65,7 +65,7 @@ export class BoardService {
     const generation = this.generation;
     const id = String(this.nextId++);
     const emphasis = normalizeEmphasis(options?.emphasis);
-    const picture = mode === 'plot' || mode === 'draw' || mode === 'shape';
+    const picture = mode === 'plot' || mode === 'draw' || mode === 'shape' || mode === 'image';
     const display = picture ? content : boardDisplayText(content);
     const math = !picture && isBoardMath(display, emphasis);
     const layout = layoutBoardMark(mode, display);
@@ -132,6 +132,15 @@ export class BoardService {
     this.viewIndex.set(this.liveIndex());
   }
 
+  /** Pin a captured matplotlib PNG onto the live board page. */
+  pinFigure(src: string): void {
+    const png = (src ?? '').trim();
+    if (!png.startsWith('data:image/png;base64,')) {
+      return;
+    }
+    void this.write('image', png, 280);
+  }
+
   clearCurrent(): void {
     this.patchLive((marks) => clearCurrent(marks));
   }
@@ -162,7 +171,7 @@ export class BoardService {
         continue;
       }
       const emphasis = normalizeEmphasis(note.emphasis);
-      const picture = note.mode === 'plot' || note.mode === 'draw' || note.mode === 'shape';
+      const picture = note.mode === 'plot' || note.mode === 'draw' || note.mode === 'shape' || note.mode === 'image';
       const display = picture ? note.content : boardDisplayText(note.content);
       const math = !picture && isBoardMath(display, emphasis);
       const layout = layoutBoardMark(note.mode, display);
@@ -267,7 +276,7 @@ function clearCurrent(marks: BoardMark[]): BoardMark[] {
 }
 
 function revealProgress(mode: BoardMode, math: boolean, progress: number): number {
-  if (math || mode === 'text' || mode === 'plot' || mode === 'draw' || mode === 'shape') {
+  if (math || mode === 'text' || mode === 'plot' || mode === 'draw' || mode === 'shape' || mode === 'image') {
     return progress;
   }
   return progress > 0.72 ? (progress - 0.72) / 0.28 : 0;

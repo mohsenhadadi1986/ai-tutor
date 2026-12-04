@@ -2,10 +2,16 @@ import { Injectable, NgZone, Optional, signal } from '@angular/core';
 import type { Terminal } from '@xterm/xterm';
 import type { FitAddon } from '@xterm/addon-fit';
 
+export interface TerminalFigure {
+  id: string;
+  src: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TerminalService {
   readonly text = signal('');
   readonly attached = signal(false);
+  readonly figures = signal<TerminalFigure[]>([]);
 
   private term: Terminal | null = null;
   private fit: FitAddon | null = null;
@@ -96,8 +102,15 @@ export class TerminalService {
     this.write('\x1b[31m' + chunk + '\x1b[0m');
   }
 
+  setFigures(srcs: readonly string[]): void {
+    this.figures.set(
+      srcs.filter(Boolean).map((src, index) => ({ id: String(index + 1), src })),
+    );
+  }
+
   clear(): void {
     this.text.set('');
+    this.figures.set([]);
     this.term?.clear();
     this.scheduleFit();
   }

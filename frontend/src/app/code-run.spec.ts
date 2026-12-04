@@ -2,6 +2,7 @@ import {
   classifyRun,
   executeJavaScript,
   formatRunLog,
+  formatRunResult,
   looksLikeAngularProject,
   unsupportedMessage,
 } from './code-run';
@@ -72,7 +73,17 @@ describe('code-run', () => {
         stdout: '[0, 1]\n',
         stderr: '',
         status: 'ok',
+        figureCount: 0,
       }),
     ).toContain('[0, 1]');
+    expect(
+      formatRunResult({
+        path: 'spectrum_plot.py',
+        status: 'ok',
+        stdout: '',
+        stderr: '',
+        figureCount: 2,
+      }),
+    ).toBe('status=ok file=spectrum_plot.py figures=2');
   });
 });

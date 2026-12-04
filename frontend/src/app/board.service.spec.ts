@@ -215,4 +215,15 @@ describe('BoardService', () => {
     expect(axis.revealed).toBe('z-axis');
     expect(axis.revealed).not.toBe('z-axit');
   });
+
+  it('pins a captured matplotlib PNG onto the live page', async () => {
+    vi.useFakeTimers();
+    const board = new BoardService();
+    const png =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==';
+    board.pinFigure(png);
+    await vi.advanceTimersByTimeAsync(280);
+    expect(board.marks()[0].mode).toBe('image');
+    expect(board.marks()[0].content).toBe(png);
+  });
 });

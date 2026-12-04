@@ -97,6 +97,41 @@ class MockLessonTest {
     }
 
     @Test
+    void runResultDescribesActualFiguresAndDoesNotInventAPlot() throws Exception {
+        LessonSnapshot snapshot = LessonSnapshot.from(new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(
+                        """
+                        {
+                          "type":"review",
+                          "reason":"run_result",
+                          "lastEventId":"hello-run",
+                          "lastRun":{
+                            "path":"spectrum_plot.py",
+                            "status":"ok",
+                            "figureCount":1,
+                            "stdout":"",
+                            "stderr":""
+                          }
+                        }
+                        """));
+        List<TutorEvent> events = MockLesson.reviewCode("why is the sky blue", snapshot);
+        assertTrue(events.getFirst().text().toLowerCase().contains("figure"));
+        assertFalse(events.getFirst().text().toLowerCase().contains("the terminal shows get /hello"));
+        assertTrue(events.stream().noneMatch(event -> "hello-out".equals(event.id())));
+    }
+
+    @Test
+    void runResultOnErrorDoesNotClaimSuccess() {
+        assertTrue(MockLesson.describeRun(new LessonSnapshot.LastRun(
+                        "spectrum_plot.py", "python", "", "ModuleNotFoundError: No module named 'matplotlib'", "error"))
+                .toLowerCase()
+                .contains("failed"));
+        assertTrue(MockLesson.describeRun(new LessonSnapshot.LastRun(
+                        "spectrum_plot.py", "python", "", "", "ok", 0, ""))
+                .contains("0 figures"));
+    }
+
+    @Test
     void reviewPraisesANewPathWithoutRewritingIt() throws Exception {
         String tutor = MockLesson.helloApiPython();
         String student = tutor.replace(

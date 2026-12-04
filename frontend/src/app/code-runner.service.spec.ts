@@ -14,7 +14,9 @@ describe('CodeRunnerService', () => {
 
   beforeEach(async () => {
     sandbox = {
-      execute: vi.fn(async (): Promise<SandboxResult> => ({ stdout: '[0, 1]', stderr: '', status: 'ok' })),
+      execute: vi.fn(
+        async (): Promise<SandboxResult> => ({ stdout: '[0, 1]', stderr: '', status: 'ok', figures: [] }),
+      ),
       cancel: vi.fn(),
     };
     await TestBed.configureTestingModule({
@@ -37,7 +39,7 @@ describe('CodeRunnerService', () => {
     await editor.type('print(1)\n', 0);
     const result = await runner.run();
     expect(sandbox.execute).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'python', code: 'print(1)\n' }),
+      expect.objectContaining({ kind: 'python', code: 'print(1)\n', packages: [] }),
     );
     expect(result.status).toBe('ok');
     expect(result.stdout).toBe('[0, 1]');
@@ -83,10 +85,33 @@ describe('CodeRunnerService', () => {
     const pending = runner.run();
     expect(runner.running()).toBe(true);
     runner.cancel();
-    release({ stdout: 'late', stderr: '', status: 'ok' });
+    release({ stdout: 'late', stderr: '', status: 'ok', figures: [] });
     const result = await pending;
     expect(result.status).toBe('cancelled');
     expect(runner.running()).toBe(false);
     expect(sandbox.cancel).toHaveBeenCalled();
+  });
+
+  it('asks the sandbox to load matplotlib and records captured figures', async () => {
+    sandbox.execute.mockResolvedValue({
+      stdout: '',
+      stderr: '',
+      status: 'ok',
+      figures: ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGMAAQAABQABDQottA=='],
+    });
+    editor.setLanguage('python');
+    editor.setFile('spectrum_plot.py');
+    await editor.type('import numpy as np\nimport matplotlib.pyplot as plt\nplt.show()\n', 0);
+    const result = await runner.run();
+    expect(sandbox.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'python',
+        packages: ['numpy', 'matplotlib'],
+      }),
+    );
+    expect(result.figureCount).toBe(1);
+    expect(result.status).toBe('ok');
+    expect(terminal.figures()).toHaveLength(1);
+    expect(terminal.text()).toContain('1 figure captured');
   });
 });

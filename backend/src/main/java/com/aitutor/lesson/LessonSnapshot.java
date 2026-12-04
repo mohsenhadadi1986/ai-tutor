@@ -43,9 +43,22 @@ public record LessonSnapshot(
 
     public record BoardSnap(String mode, String content) {}
 
-    public record LastRun(String path, String language, String stdout, String stderr, String status) {
+    public record LastRun(
+            String path, String language, String stdout, String stderr, String status, int figureCount, String summary) {
+        public LastRun(String path, String language, String stdout, String stderr, String status) {
+            this(path, language, stdout, stderr, status, 0, "");
+        }
+
         public boolean failed() {
-            return "error".equalsIgnoreCase(status);
+            return status == null || status.isBlank() || !"ok".equalsIgnoreCase(status);
+        }
+
+        public boolean succeeded() {
+            return "ok".equalsIgnoreCase(status);
+        }
+
+        public boolean hasFigures() {
+            return figureCount > 0;
         }
     }
 
@@ -77,7 +90,11 @@ public record LessonSnapshot(
             return false;
         }
         String value = reason.toLowerCase();
-        return "check".equals(value) || "run_error".equals(value) || "exercise".equals(value) || "review".equals(value);
+        return "check".equals(value)
+                || "run_error".equals(value)
+                || "exercise".equals(value)
+                || "review".equals(value)
+                || "run_result".equals(value);
     }
 
     private static List<FileSnap> files(JsonNode node) {
@@ -158,10 +175,12 @@ public record LessonSnapshot(
         String status = text(node, "status");
         String stderr = clip(text(node, "stderr"), 2_000);
         String stdout = clip(text(node, "stdout"), 2_000);
-        if (path.isEmpty() && status.isEmpty() && stderr.isEmpty() && stdout.isEmpty()) {
+        int figures = node.path("figureCount").asInt(0);
+        String summary = clip(text(node, "summary"), 4_000);
+        if (path.isEmpty() && status.isEmpty() && stderr.isEmpty() && stdout.isEmpty() && figures == 0) {
             return null;
         }
-        return new LastRun(path, text(node, "language"), stdout, stderr, status);
+        return new LastRun(path, text(node, "language"), stdout, stderr, status, Math.max(0, figures), summary);
     }
 
     private static String text(JsonNode node, String field) {

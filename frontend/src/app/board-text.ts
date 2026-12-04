@@ -21,7 +21,7 @@ export const BOARD_TEXT_MAX_CHARS = 26;
 export const BOARD_BOX_MAX_CHARS = 22;
 export const BOARD_TEXT_MAX_WIDTH = BOARD_INNER_WIDTH;
 
-export type BoardMode = 'text' | 'arrow' | 'box' | 'clear' | 'new_page' | 'plot' | 'draw' | 'shape';
+export type BoardMode = 'text' | 'arrow' | 'box' | 'clear' | 'new_page' | 'plot' | 'draw' | 'shape' | 'image';
 
 export function isNewPage(mode: BoardMode | string | undefined): boolean {
   return mode === 'clear' || mode === 'new_page';
@@ -104,7 +104,7 @@ export function layoutBoardMark(mode: BoardMode, content: string): BoardLayout {
       arrowWidth: 0,
     };
   }
-  if (mode === 'plot') {
+  if (mode === 'plot' || mode === 'image') {
     return {
       lines: [],
       width: PLOT_WIDTH,

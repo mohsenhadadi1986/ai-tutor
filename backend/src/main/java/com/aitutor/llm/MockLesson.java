@@ -72,6 +72,9 @@ public final class MockLesson {
     }
 
     public static List<TutorEvent> reviewCode(String topic, LessonSnapshot snapshot, StudentProject project) {
+        if (snapshot != null && "run_result".equalsIgnoreCase(snapshot.reason())) {
+            return describeRunThenContinue(topic, snapshot, project);
+        }
         LessonSnapshot.FileSnap python = pythonFile(snapshot);
         LessonSnapshot.LastRun lastRun = snapshot == null ? null : snapshot.lastRun();
         boolean runFailed = lastRun != null && lastRun.failed();
@@ -143,6 +146,43 @@ public final class MockLesson {
                 "review-out",
                 "Fixed. GET /hello prints 200 OK and a JSON message. Unknown paths print 404."));
         return List.copyOf(events);
+    }
+
+    private static List<TutorEvent> describeRunThenContinue(
+            String topic, LessonSnapshot snapshot, StudentProject project) {
+        LessonSnapshot.LastRun run = snapshot.lastRun();
+        List<TutorEvent> events = new ArrayList<>();
+        events.add(say("run-result", describeRun(run)));
+        List<TutorEvent> rest = remaining(topic, snapshot.lastEventId(), project);
+        if (!rest.isEmpty() && "say".equals(rest.getFirst().type())) {
+            rest = rest.subList(1, rest.size());
+        }
+        events.addAll(rest);
+        return List.copyOf(events);
+    }
+
+    static String describeRun(LessonSnapshot.LastRun run) {
+        if (run == null) {
+            return "I did not receive a run result, so I will not invent stdout or a plot.";
+        }
+        if (run.failed()) {
+            String err = run.stderr() == null || run.stderr().isBlank() ? run.status() : run.stderr();
+            return "The run failed (" + run.status() + "). " + clipSay(err)
+                    + " I will not claim a plot appeared. Next I will fix the code.";
+        }
+        int figures = run.figureCount();
+        if (figures > 0) {
+            return "The run succeeded. " + figures + (figures == 1 ? " figure is" : " figures are")
+                    + " in the terminal. I will not invent extra plots.";
+        }
+        String out = run.stdout() == null || run.stdout().isBlank() ? "There was no printed output and no figure."
+                : clipSay(run.stdout());
+        return "The run succeeded with 0 figures. " + out;
+    }
+
+    private static String clipSay(String text) {
+        String value = text.replace('\n', ' ').strip();
+        return value.length() <= 180 ? value : value.substring(0, 180);
     }
 
     public static String helloApiIntroPython() {

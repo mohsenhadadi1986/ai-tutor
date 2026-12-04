@@ -205,10 +205,19 @@
   margin: 0;
 }
 
-.mark[data-mode='plot'] {
+.mark[data-mode='plot'],
+.mark[data-mode='image'] {
   width: 100%;
   max-width: 100%;
   padding: 8px 4px 4px;
+}
+
+.run-fig {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: 8px;
 }
 
 .plot-svg {
