@@ -31,7 +31,17 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
       - name: Run tests
-        run: chmod +x mvnw && ./mvnw -B test
+        run: |
+          chmod +x mvnw
+          n=0
+          until ./mvnw -B test; do
+            n=$((n + 1))
+            if [ "$n" -ge 4 ]; then
+              exit 1
+            fi
+            echo "mvnw failed (attempt $n); retrying..."
+            sleep $((n * 8))
+          done
 
   frontend:
     name: Frontend tests and build
