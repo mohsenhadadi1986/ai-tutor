@@ -59,7 +59,8 @@ class LessonSnapshotTest {
                             "language": "python",
                             "stdout": "",
                             "stderr": "SyntaxError",
-                            "status": "error"
+                            "status": "error",
+                            "figureCount": 0
                           }
                         }
                         """));
@@ -69,5 +70,33 @@ class LessonSnapshotTest {
         assertTrue(snapshot.files().getFirst().changed());
         assertTrue(snapshot.lastRun().failed());
         assertEquals("SyntaxError", snapshot.lastRun().stderr());
+        assertEquals(0, snapshot.lastRun().figureCount());
+    }
+
+    @Test
+    void parsesFigureCountOnASuccessfulRun() throws Exception {
+        LessonSnapshot snapshot = LessonSnapshot.from(new ObjectMapper()
+                .readTree(
+                        """
+                        {
+                          "type": "review",
+                          "reason": "run_result",
+                          "lastRun": {
+                            "path": "spectrum_plot.py",
+                            "language": "python",
+                            "stdout": "",
+                            "stderr": "",
+                            "status": "ok",
+                            "figureCount": 2,
+                            "summary": "status=ok file=spectrum_plot.py figures=2"
+                          }
+                        }
+                        """));
+        assertTrue(snapshot.hasReview());
+        assertEquals("run_result", snapshot.reason());
+        assertTrue(snapshot.lastRun().succeeded());
+        assertEquals(2, snapshot.lastRun().figureCount());
+        assertTrue(snapshot.lastRun().hasFigures());
+        assertTrue(snapshot.lastRun().summary().contains("figures=2"));
     }
 }

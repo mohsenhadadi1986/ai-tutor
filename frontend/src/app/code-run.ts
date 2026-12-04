@@ -16,9 +16,14 @@ export interface RunRecord {
   stdout: string;
   stderr: string;
   status: RunStatus;
+  figureCount: number;
+  figures?: string[];
 }
 
 export const RUN_TIMEOUT_MS = 8000;
+export const PYTHON_RUN_TIMEOUT_MS = 20_000;
+export const PYTHON_PACKAGE_TIMEOUT_MS = 90_000;
+export const RUN_OUTPUT_LIMIT = 4000;
 export const PYODIDE_INDEX_URL = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
 export const TYPESCRIPT_CDN = 'https://cdn.jsdelivr.net/npm/typescript@5.9.2/lib/typescript.js';
 
@@ -110,16 +115,51 @@ export function executeJavaScript(
 
 export function formatRunLog(record: RunRecord): string {
   const lines = [`$ run ${record.path} (${record.status})`];
+  if (record.figureCount > 0) {
+    lines.push(`${record.figureCount} figure${record.figureCount === 1 ? '' : 's'}`);
+  }
   if (record.stdout.trim()) {
     lines.push(record.stdout.replace(/\s+$/, ''));
   }
   if (record.stderr.trim()) {
     lines.push(record.stderr.replace(/\s+$/, ''));
   }
-  if (!record.stdout.trim() && !record.stderr.trim()) {
-    lines.push(record.status === 'ok' ? '(no output)' : '(no output)');
+  if (!record.stdout.trim() && !record.stderr.trim() && record.figureCount === 0) {
+    lines.push('(no output)');
   }
   return lines.join('\n');
+}
+
+/** Compact run result for the tutor. Never includes figure bytes. */
+export function formatRunResult(record: {
+  path: string;
+  status: RunStatus;
+  stdout: string;
+  stderr: string;
+  figureCount: number;
+}): string {
+  const figures = Number.isFinite(record.figureCount) ? Math.max(0, record.figureCount) : 0;
+  const lines = [`status=${record.status} file=${record.path} figures=${figures}`];
+  const stdout = clipRunOutput(record.stdout);
+  const stderr = clipRunOutput(record.stderr);
+  if (stdout) {
+    lines.push('stdout:', stdout);
+  }
+  if (stderr) {
+    lines.push('stderr:', stderr);
+  }
+  if (!stdout && !stderr && figures === 0) {
+    lines.push(record.status === 'ok' ? '(no output, no figures)' : `(${record.status})`);
+  }
+  return lines.join('\n');
+}
+
+export function clipRunOutput(text: string, max = RUN_OUTPUT_LIMIT): string {
+  const value = (text ?? '').replace(/\s+$/, '');
+  if (value.length <= max) {
+    return value;
+  }
+  return value.slice(0, max) + '\n…(truncated)';
 }
 
 function stringify(value: unknown): string {

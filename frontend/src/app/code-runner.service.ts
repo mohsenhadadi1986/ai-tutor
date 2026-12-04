@@ -2,11 +2,13 @@ import { Inject, Injectable, InjectionToken, Optional, signal } from '@angular/c
 import { CodeSandbox, WorkerCodeSandbox } from './code-sandbox';
 import {
   classifyRun,
+  PYTHON_RUN_TIMEOUT_MS,
   RunOptions,
   RunRecord,
   RUN_TIMEOUT_MS,
   unsupportedMessage,
 } from './code-run';
+import { packagesFromImports } from './python-packages';
 import { EditorService } from './editor.service';
 import { LessonFile } from './lesson-files';
 import { LessonSessionService } from './lesson-session.service';
@@ -43,6 +45,7 @@ export class CodeRunnerService {
           ? `No such file: ${options.file.trim()}`
           : 'Nothing to run.',
         status: 'error',
+        figureCount: 0,
       });
       this.terminal.writeln(`$ run`);
       this.terminal.writeStderr(record.stderr + '\n');
@@ -60,12 +63,15 @@ export class CodeRunnerService {
         stdout: '',
         stderr: message,
         status: 'unsupported',
+        figureCount: 0,
       });
     }
 
     const id = this.nextId++;
     const token = ++this.token;
     this.running.set(true);
+    this.terminal.setFigures([]);
+    const packages = kind === 'python' ? packagesFromImports(file.content) : [];
     if (kind === 'python') {
       this.terminal.writeln('Loading Python (Pyodide)…');
     }
@@ -78,7 +84,14 @@ export class CodeRunnerService {
         code: file.content,
         stdin: options.stdin,
         args: options.args,
-        timeoutMs: RUN_TIMEOUT_MS,
+        packages,
+        timeoutMs: kind === 'python' ? PYTHON_RUN_TIMEOUT_MS : RUN_TIMEOUT_MS,
+        onStatus: (text) => {
+          if (token !== this.token) {
+            return;
+          }
+          this.terminal.writeln(text);
+        },
         onOutput: (stream, text) => {
           if (token !== this.token) {
             return;
@@ -94,14 +107,21 @@ export class CodeRunnerService {
       if (token !== this.token) {
         return this.cancelled(file);
       }
+      const figures = result.figures ?? [];
       if (!streamed) {
-        this.writeResult(result.stdout, result.stderr, result.status);
+        this.writeResult(result.stdout, result.stderr, result.status, figures.length);
       } else if (result.status === 'timeout' || result.status === 'cancelled') {
         this.terminal.writeStderr((result.stderr || result.status) + '\n');
       } else if (result.status === 'error' && result.stderr) {
         this.terminal.writeStderr(result.stderr.endsWith('\n') ? result.stderr : result.stderr + '\n');
-      } else if (!result.stdout.trim() && !result.stderr.trim() && result.status === 'ok') {
+      } else if (!result.stdout.trim() && !result.stderr.trim() && result.status === 'ok' && figures.length === 0) {
         this.terminal.writeln('(no output)');
+      }
+      if (figures.length) {
+        this.terminal.setFigures(figures);
+        this.terminal.writeln(
+          `${figures.length} figure${figures.length === 1 ? '' : 's'} captured.`,
+        );
       }
       return this.finish({
         path: file.path,
@@ -109,6 +129,8 @@ export class CodeRunnerService {
         stdout: result.stdout,
         stderr: result.stderr,
         status: result.status,
+        figureCount: figures.length,
+        figures,
       });
     } catch (err) {
       if (token !== this.token) {
@@ -122,6 +144,7 @@ export class CodeRunnerService {
         stdout: '',
         stderr,
         status: 'error',
+        figureCount: 0,
       });
     } finally {
       if (token === this.token) {
@@ -152,14 +175,19 @@ export class CodeRunnerService {
     return files.find((file) => file.path === active) ?? files[files.length - 1];
   }
 
-  private writeResult(stdout: string, stderr: string, status: RunRecord['status']): void {
+  private writeResult(
+    stdout: string,
+    stderr: string,
+    status: RunRecord['status'],
+    figureCount: number,
+  ): void {
     if (stdout.trim()) {
       this.terminal.write(stdout.endsWith('\n') ? stdout : stdout + '\n');
     }
     if (stderr.trim()) {
       this.terminal.writeStderr(stderr.endsWith('\n') ? stderr : stderr + '\n');
     }
-    if (!stdout.trim() && !stderr.trim()) {
+    if (!stdout.trim() && !stderr.trim() && figureCount === 0) {
       this.terminal.writeln(status === 'ok' ? '(no output)' : `(${status})`);
     }
   }
@@ -171,6 +199,7 @@ export class CodeRunnerService {
       stdout: '',
       stderr: 'Run cancelled.',
       status: 'cancelled',
+      figureCount: 0,
     });
   }
 

@@ -3,6 +3,7 @@ import { AudioService } from './audio.service';
 import { normalizeEmphasis } from './board-math';
 import { BoardMode, BoardService } from './board.service';
 import { boardWriteDuration } from './board-text';
+import { RunRecord } from './code-run';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
 import { LessonFile, lessonFilePath, upsertFile } from './lesson-files';
@@ -28,6 +29,7 @@ export class OrchestratorService {
   private replayMode = false;
   private silentReplay = false;
   private boardWriteChain: Promise<void> = Promise.resolve();
+  private liveRunHandler: ((record: RunRecord) => void) | null = null;
 
   constructor(
     private readonly audio: AudioService,
@@ -74,6 +76,10 @@ export class OrchestratorService {
   endLive(): void {
     this.awaitingMore = false;
     this.wake();
+  }
+
+  setLiveRunHandler(handler: ((record: RunRecord) => void) | null): void {
+    this.liveRunHandler = handler;
   }
 
   interrupt(): void {
@@ -329,7 +335,14 @@ export class OrchestratorService {
       if (this.replayMode) {
         return;
       }
-      this.currentTasks.push(this.runner.run({ file: event.file }));
+      this.currentTasks.push(
+        this.runner.run({ file: event.file }).then((record) => {
+          if (!this.replayMode) {
+            this.liveRunHandler?.(record);
+          }
+          return record;
+        }),
+      );
     }
   }
 

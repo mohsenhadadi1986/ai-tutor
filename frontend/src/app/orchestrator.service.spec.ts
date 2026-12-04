@@ -422,6 +422,31 @@ describe('OrchestratorService', () => {
     expect(service.lastEventId()).toBe('3');
     expect(service.playing()).toBe(false);
   });
+
+  it('notifies a live-run handler with the real run record', async () => {
+    const seen: Array<{ figureCount: number; status: string }> = [];
+    service.setLiveRunHandler((record) => seen.push(record));
+    runner.run.mockImplementationOnce(() => {
+      const pending = gate();
+      runs.push(pending);
+      return pending.promise.then(() => ({
+        path: 'spectrum_plot.py',
+        language: 'python',
+        stdout: '',
+        stderr: '',
+        status: 'ok' as const,
+        figureCount: 1,
+      }));
+    });
+    const done = service.beginLive();
+    service.enqueue({ id: 'r', type: 'run' });
+    await flush();
+    runs[0].resolve();
+    await flush();
+    expect(seen).toEqual([expect.objectContaining({ status: 'ok', figureCount: 1 })]);
+    service.endLive();
+    await done;
+  });
 });
 
 function say(id: string, text: string): TutorEvent {

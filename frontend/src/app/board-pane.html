@@ -94,6 +94,8 @@
                 }
               </svg>
             }
+          } @else if (mark.mode === 'image') {
+            <img class="run-fig" [src]="mark.content" alt="Run figure" />
           } @else if (mark.mode === 'plot') {
             @if (plotOf(mark.content); as plot) {
               <svg class="plot-svg" [attr.viewBox]="'0 0 ' + plot.width + ' ' + plot.height" role="img">

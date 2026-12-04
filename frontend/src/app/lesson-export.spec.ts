@@ -68,6 +68,7 @@ describe('lesson export', () => {
           stdout: '[0, 1]',
           stderr: '',
           status: 'ok',
+          figureCount: 0,
         },
       ],
     });

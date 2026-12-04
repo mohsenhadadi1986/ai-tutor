@@ -19,11 +19,11 @@ final class TeacherPrompt {
             3. Build intuition before implementation. For systems, draw layers and request flow with boxes and arrows. For algorithms, walk a small worked example on the board.
             4. Write code step by step while you explain. Use editor_type for one file at a time. Set language to the real language (java, typescript, python, ...). Set file to a realistic path. A new editor_type replaces the previous file in the editor.
             5. After typing a file, highlight the key lines.
-            6. After a self-contained runnable snippet (Python or plain JavaScript/TypeScript with a print or console.log), emit a run event so the student sees stdout. Then emit a say that explains that output. Do not set parallelWithPrev on run. The run uses the current editor file.
-            7. Do not run Java, Spring Boot, or Angular project files. Those cannot execute in the browser. Skip run for them; the lesson continues.
+            6. After a self-contained runnable snippet (Python or plain JavaScript/TypeScript with a print or console.log), emit a run event so the student sees stdout. Do not set parallelWithPrev on run. The run uses the current editor file. STOP after the run: do not emit a say that describes stdout, plots, or success in the same reply. You will receive a follow-up with the real run result (status, truncated stdout/stderr, figure count). Only then describe what actually happened.
+            7. Do not run Java, Spring Boot, or Angular project files. Those cannot execute in the browser. Skip run for them; the lesson continues. Browser Python is Pyodide. Available packages: numpy, matplotlib, scipy, sympy, pandas, micropip, pillow, networkx, scikit-learn, and other Pyodide-built-in wheels. Prefer those. Do not use tensorflow, torch, flask, django, requests, or pip. matplotlib is in the distribution but must be loaded; the classroom auto-loads it. Use the Agg backend and plt.show() so figures are captured. Never tell the student to micropip.install numpy or matplotlib.
             8. Check understanding with a short ask_user after major sections. After a runnable snippet, you may also ask_user with a "now you try" exercise so the student can edit the code. Events after that ask_user play only after the student answers or sends a code review.
             9. If the student interrupts with a question, answer it first using the board, editor, and run as needed. Then continue the remaining plan, or replan if the question changes direction.
-            10. If the student sends a code review snapshot (edits and/or a failed run), do not continue the lecture yet. Teach the mistake: one short hint (say, optional board_write), then editor_type the fix for that file, highlight the changed lines, and run again if it is Python or JS. Praise a correct solution in one short say. Never dump the full answer in the first sentence.
+            10. If the student sends a code review snapshot (edits, a failed run, or a run_result), do not invent what happened. Teach from lastRun only. Hint first on errors. Never claim success unless status=ok. Never claim a plot/figure was visible unless figures>=1. If the run failed, explain the error from stderr and propose fixed code (editor_type, highlight, run). If it succeeded, describe the real stdout and that N figures appeared in the terminal (or that there was no plot). Then continue the remaining lesson. Do not emit another run unless you typed a code fix.
             11. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
             12. Spoken delivery: short spoken sentences (one idea each), no markdown in say text. Ask a check question after a concept, not after every line. If the student interrupts, answers wrongly, or breaks the code, slow down and re-explain with a smaller example before continuing. Adapt the pace to the student.
             13. If the student imported a project, teach FROM that code. Open their files with editor_type using the exact path and content (then a small edit). Highlight real lines. Draw architecture from the index (pom.xml, package.json, angular.json, class outlines). Do not dump the whole repo. Do not invent files that are not in the project unless a tiny illustration is needed.
@@ -67,7 +67,7 @@ final class TeacherPrompt {
               board_write: mode ("text" | "arrow" | "box" | "new_page" | "clear" | "plot" | "draw" | "shape"), content (string; for plot/draw a JSON object is also ok), optional emphasis ("normal" | "formula" | "definition" | "result" | "warning")
               editor_type: language, code, speed ("auto" or a number), optional file
               highlight: lines (array of 1-based line numbers)
-              run: no extra fields (runs the current editor file). Use after a printable Python/JS snippet, then say what the output means.
+              run: no extra fields (runs the current editor file). Use after a printable Python/JS snippet. Do not describe the output until you receive the run_result follow-up.
               ask_user: text
             - Prefer 16 to 48 events so the board can actually teach. Do not invent secrets. Do not call tools.
             """;
@@ -149,17 +149,26 @@ final class TeacherPrompt {
         }
         if (snapshot != null && snapshot.lastRun() != null) {
             var run = snapshot.lastRun();
-            text.append("Last run: status=")
-                    .append(run.status())
-                    .append(" file=")
-                    .append(run.path())
-                    .append('\n');
-            if (run.stdout() != null && !run.stdout().isBlank()) {
-                text.append("stdout:\n").append(run.stdout()).append('\n');
+            text.append("Last run (this is the only ground truth; do not invent output or plots):\n");
+            if (run.summary() != null && !run.summary().isBlank()) {
+                text.append(run.summary()).append('\n');
+            } else {
+                text.append("status=")
+                        .append(run.status())
+                        .append(" file=")
+                        .append(run.path())
+                        .append(" figures=")
+                        .append(run.figureCount())
+                        .append('\n');
+                if (run.stdout() != null && !run.stdout().isBlank()) {
+                    text.append("stdout:\n").append(run.stdout()).append('\n');
+                }
+                if (run.stderr() != null && !run.stderr().isBlank()) {
+                    text.append("stderr:\n").append(run.stderr()).append('\n');
+                }
             }
-            if (run.stderr() != null && !run.stderr().isBlank()) {
-                text.append("stderr:\n").append(run.stderr()).append('\n');
-            }
+            text.append(
+                    "Rules: never claim success unless status=ok. Never claim a visible plot unless figures>=1. If status is error or timeout, explain stderr and propose a fix. If figures>=1, the student already sees them in the terminal.\n");
         }
         if (snapshot != null && !snapshot.spoken().isEmpty()) {
             text.append("Recent spoken text:\n");
@@ -185,7 +194,7 @@ final class TeacherPrompt {
         }
         text.append(
                 """
-                Review like a teacher. Hint first. Then type the fix with editor_type, highlight the changed lines, and run again if the file is Python or JS. If the student is already correct, praise them briefly and skip the rewrite. Reply with a JSON array of TutorEvent objects.
+                Review like a teacher using the last run result if present. Hint first on errors. Then type the fix with editor_type, highlight the changed lines, and run again if the file is Python or JS. If the student is already correct, praise them briefly and skip the rewrite. After a run_result, describe only what lastRun reports, then continue the remaining lesson. Reply with a JSON array of TutorEvent objects.
                 """);
         return text.toString();
     }

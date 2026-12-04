@@ -162,10 +162,12 @@ describe('Classroom', () => {
           useValue: {
             text: signal(''),
             attached: signal(false),
+            figures: signal([]),
             attach: vi.fn(),
             write: vi.fn(),
             writeln: vi.fn(),
             writeStderr: vi.fn(),
+            setFigures: vi.fn(),
             clear: vi.fn(),
           },
         },

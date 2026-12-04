@@ -138,6 +138,7 @@ describe('LessonClientService', () => {
       stdout: '',
       stderr: 'SyntaxError: invalid syntax',
       status: 'error',
+      figureCount: 0,
     });
 
     client.start('Spring');
@@ -150,13 +151,43 @@ describe('LessonClientService', () => {
       reason: string;
       lastEventId: string;
       files: Array<{ diff: string }>;
-      lastRun: { status: string; stderr: string };
+      lastRun: { status: string; stderr: string; figureCount: number; summary: string };
     };
     expect(payload.type).toBe('review');
     expect(payload.reason).toBe('run_error');
     expect(payload.lastEventId).toBe('py-run');
-    expect(payload.lastRun).toMatchObject({ status: 'error', stderr: 'SyntaxError: invalid syntax' });
+    expect(payload.lastRun).toMatchObject({
+      status: 'error',
+      stderr: 'SyntaxError: invalid syntax',
+      figureCount: 0,
+    });
+    expect(payload.lastRun.summary).toContain('figures=0');
     expect(payload.files[0].diff).toBe('');
+  });
+
+  it('reportRun sends the real result including figure count', () => {
+    const { client, orchestrator, socket, runner } = setup();
+    runner.lastResult.mockReturnValue({
+      path: 'spectrum_plot.py',
+      language: 'python',
+      stdout: '',
+      stderr: '',
+      status: 'ok',
+      figureCount: 1,
+    });
+    client.start('why is the sky blue');
+    socket.onopen?.(new Event('open'));
+    client.reportRun({ status: 'ok' });
+    expect(orchestrator.holdForFollowUp).toHaveBeenCalled();
+    const payload = JSON.parse(socket.sent.at(-1) as string) as {
+      type: string;
+      reason: string;
+      lastRun: { status: string; figureCount: number; summary: string };
+    };
+    expect(payload.type).toBe('review');
+    expect(payload.reason).toBe('run_result');
+    expect(payload.lastRun.figureCount).toBe(1);
+    expect(payload.lastRun.summary).toContain('figures=1');
   });
 
   it('canReview is true once the session is open and files exist', () => {
@@ -227,6 +258,7 @@ function setup(): {
     endLive: ReturnType<typeof vi.fn>;
     interrupt: ReturnType<typeof vi.fn>;
     holdForFollowUp: ReturnType<typeof vi.fn>;
+    setLiveRunHandler: ReturnType<typeof vi.fn>;
     provideAnswer: ReturnType<typeof vi.fn>;
     pauseForStudent: ReturnType<typeof vi.fn>;
     lastEventId: ReturnType<typeof vi.fn>;
@@ -242,6 +274,7 @@ function setup(): {
     endLive: vi.fn(),
     interrupt: vi.fn(),
     holdForFollowUp: vi.fn(),
+    setLiveRunHandler: vi.fn(),
     provideAnswer: vi.fn(),
     pauseForStudent: vi.fn(),
     lastEventId: vi.fn(() => ''),
