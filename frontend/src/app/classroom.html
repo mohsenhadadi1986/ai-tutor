@@ -207,38 +207,49 @@
     </div>
   </div>
 
+  <button
+    type="button"
+    class="split-h dock-split"
+    (pointerdown)="startTalkSplit($event)"
+    aria-label="Resize tutor transcript"
+  ></button>
   <footer class="dock">
-    <section class="talk" aria-label="Tutor explanations">
+    <section class="talk" aria-label="Tutor explanations" [style.height.px]="talkPaneHeight()">
       <p class="label">Tutor</p>
-      <div class="log" #talkLog>
-        @if (spoken().length === 0) {
-          <p class="placeholder">Ask for a topic. The tutor plans, draws on the board, then types the code.</p>
-        } @else {
-          @for (line of spoken(); track $index) {
-            @if (liveLine($index)) {
-              <p class="say live" aria-live="polite">
-                @for (word of words(); track $index) {
-                  <span [class.current]="$index === currentWord()">{{ $index === 0 ? '' : ' ' }}{{ word.text }}</span>
-                }
-              </p>
-            } @else {
-              <div class="say" [class.history]="$index < spoken().length - 1">
-                @for (part of spokenParts(line); track $index) {
-                  @switch (part.kind) {
-                    @case ('code') {
-                      <code>{{ part.text }}</code>
-                    }
-                    @case ('block') {
-                      <pre><code>{{ part.text }}</code></pre>
-                    }
-                    @default {
-                      <span>{{ part.text }}</span>
+      <div class="log-wrap">
+        <div class="log" #talkLog (scroll)="onTalkScroll($event)">
+          @if (spoken().length === 0) {
+            <p class="placeholder">Ask for a topic. The tutor plans, draws on the board, then types the code.</p>
+          } @else {
+            @for (line of spoken(); track $index) {
+              @if (liveLine($index)) {
+                <p class="say live" aria-live="polite">
+                  @for (word of words(); track $index) {
+                    <span [class.current]="$index === currentWord()">{{ $index === 0 ? '' : ' ' }}{{ word.text }}</span>
+                  }
+                </p>
+              } @else {
+                <div class="say" [class.history]="$index < spoken().length - 1">
+                  @for (part of spokenParts(line); track $index) {
+                    @switch (part.kind) {
+                      @case ('code') {
+                        <code>{{ part.text }}</code>
+                      }
+                      @case ('block') {
+                        <pre><code>{{ part.text }}</code></pre>
+                      }
+                      @default {
+                        <span>{{ part.text }}</span>
+                      }
                     }
                   }
-                }
-              </div>
+                </div>
+              }
             }
           }
+        </div>
+        @if (!followTalk() && spoken().length) {
+          <button type="button" class="jump" (click)="jumpToLatest()">Jump to latest</button>
         }
       </div>
       <button type="button" class="tool" (click)="chrome.cycleTranscript()">

@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { clampTalkHeight, TALK_HEIGHT_COMPACT } from './follow-scroll';
 
 export type StageMax = 'none' | 'board' | 'editor';
 export type TranscriptMode = 'collapsed' | 'compact' | 'expanded';
@@ -15,6 +16,7 @@ export class ClassroomService {
   readonly fullscreen = signal<FullscreenTarget>('none');
   readonly boardShare = signal(50);
   readonly editorShare = signal(78);
+  readonly talkHeight = signal(TALK_HEIGHT_COMPACT);
 
   private boardHost: HTMLElement | null = null;
   private editorHost: HTMLElement | null = null;
@@ -105,6 +107,13 @@ export class ClassroomService {
     const order: TranscriptMode[] = ['compact', 'collapsed', 'expanded'];
     const index = order.indexOf(this.transcriptMode());
     this.transcriptMode.set(order[(index + 1) % order.length]);
+  }
+
+  resizeTalk(px: number, viewportHeight: number): void {
+    this.talkHeight.set(clampTalkHeight(px, viewportHeight));
+    if (this.transcriptMode() === 'collapsed') {
+      this.transcriptMode.set('compact');
+    }
   }
 
   /** True when Escape should not interrupt the lesson. */

@@ -475,6 +475,15 @@ a:focus-visible {
 .work {
   min-height: 0;
   min-width: 0;
+  height: 100%;
+}
+
+.board-col > app-board,
+.work > app-editor,
+.work > app-terminal {
+  display: block;
+  height: 100%;
+  min-height: 0;
 }
 
 .work {
@@ -534,34 +543,69 @@ a:focus-visible {
   overflow: hidden;
 }
 
+.dock-split {
+  flex: 0 0 auto;
+  width: auto;
+  height: 6px;
+  margin: 0 12px;
+  cursor: ns-resize;
+}
+
 .dock {
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
 
 .talk {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
-  align-items: start;
-  max-height: 112px;
+  align-items: stretch;
+  height: 112px;
+  min-height: 0;
+  overflow: hidden;
   padding: 8px 12px 4px;
 }
 
-.tutor[data-transcript="collapsed"] .talk {
-  max-height: 40px;
+.talk .log-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   overflow: hidden;
 }
 
-.tutor[data-transcript="expanded"] .talk {
-  max-height: 40vh;
-}
-
 .talk .log {
+  box-sizing: border-box;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.talk .jump {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  z-index: 1;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.talk > .label,
+.talk > .tool {
+  align-self: start;
 }
 
 .talk .log .say,
@@ -627,6 +671,7 @@ a:focus-visible {
 .ask {
   display: flex;
   flex-direction: column;
+  flex: 0 0 auto;
   gap: 8px;
   padding: 0 12px 8px;
 }
@@ -769,8 +814,12 @@ a:focus-visible {
   }
 
   .split-v,
-  .split-h {
+  .work > .split-h {
     display: none;
+  }
+
+  .dock-split {
+    display: block;
   }
 
   .drawer {

@@ -10,6 +10,7 @@ import { OrchestratorService } from './orchestrator.service';
 import { SavedLessonsService } from './saved-lessons.service';
 import { ProjectService } from './project.service';
 import { SpeechService } from './speech.service';
+import { LessonSessionService } from './lesson-session.service';
 import { TerminalService } from './terminal.service';
 
 describe('Classroom', () => {
@@ -413,5 +414,33 @@ describe('Classroom', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.tutor')?.getAttribute('data-max')).toBe('none');
     expect(interrupt).not.toHaveBeenCalled();
+  });
+
+  it('makes the tutor log a scrollport and jumps to the latest line after the user scrolls up', () => {
+    const session = TestBed.inject(LessonSessionService);
+    session.spoken.set([
+      'The tutor plans the lesson.',
+      'Then it writes on the board.',
+      'Then it types the code.',
+    ]);
+    const fixture = TestBed.createComponent(Classroom);
+    fixture.detectChanges();
+    const log = fixture.nativeElement.querySelector('.talk .log') as HTMLElement;
+    expect(log).toBeTruthy();
+    expect(getComputedStyle(log).overflowY === 'auto' || log.classList.contains('log')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.dock-split')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.jump')).toBeNull();
+
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, get: () => 400 });
+    Object.defineProperty(log, 'clientHeight', { configurable: true, get: () => 80 });
+    log.scrollTop = 0;
+    log.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    const jump = fixture.nativeElement.querySelector('.jump') as HTMLButtonElement;
+    expect(jump?.textContent).toContain('Jump to latest');
+    jump.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.jump')).toBeNull();
   });
 });

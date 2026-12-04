@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ClassroomService } from './classroom.service';
+import { TALK_HEIGHT_MIN } from './follow-scroll';
 
 describe('ClassroomService', () => {
   let classroom: ClassroomService;
@@ -72,5 +73,14 @@ describe('ClassroomService', () => {
     expect(classroom.stageMax()).toBe('none');
 
     expect(classroom.handleEscape()).toBe(false);
+  });
+
+  it('resizes the transcript pane and uncollapses it', () => {
+    classroom.transcriptMode.set('collapsed');
+    classroom.resizeTalk(200, 1080);
+    expect(classroom.talkHeight()).toBe(200);
+    expect(classroom.transcriptMode()).toBe('compact');
+    classroom.resizeTalk(20, 1080);
+    expect(classroom.talkHeight()).toBe(TALK_HEIGHT_MIN);
   });
 });

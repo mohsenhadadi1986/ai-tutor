@@ -20,6 +20,7 @@ import { parseSpoken } from './spoken-format';
 import { SpeechService } from './speech.service';
 import { ThemeService } from './theme.service';
 import { TutorEvent } from './tutor-event';
+import { followLatest, isPinnedToBottom, talkPaneHeight } from './follow-scroll';
 import { turnStatus } from './turn-status';
 
 @Component({
@@ -63,6 +64,7 @@ export class Classroom {
     }),
   );
   private readonly talkLog = viewChild<ElementRef<HTMLElement>>('talkLog');
+  protected readonly followTalk = signal(true);
   protected readonly sessionOpen = this.lessons.sessionOpen;
   protected readonly listening = this.speech.listening;
   protected readonly error = this.lessons.error;
@@ -82,13 +84,52 @@ export class Classroom {
   constructor() {
     effect(() => {
       this.spoken();
+      this.currentWord();
+      const follow = this.followTalk();
       queueMicrotask(() => {
+        if (!follow) {
+          return;
+        }
         const el = this.talkLog()?.nativeElement;
         if (el) {
-          el.scrollTop = el.scrollHeight;
+          followLatest(el);
         }
       });
     });
+  }
+
+  protected talkPaneHeight(): number {
+    const viewport = typeof window === 'undefined' ? 1080 : window.innerHeight;
+    return talkPaneHeight(this.chrome.transcriptMode(), this.chrome.talkHeight(), viewport);
+  }
+
+  protected onTalkScroll(event: Event): void {
+    const el = event.target as HTMLElement;
+    this.followTalk.set(isPinnedToBottom(el));
+  }
+
+  protected jumpToLatest(): void {
+    this.followTalk.set(true);
+    const el = this.talkLog()?.nativeElement;
+    if (el) {
+      followLatest(el);
+    }
+  }
+
+  protected startTalkSplit(event: PointerEvent): void {
+    event.preventDefault();
+    const startY = event.clientY;
+    const startHeight = this.talkPaneHeight();
+    const onMove = (move: PointerEvent) => {
+      const viewport = window.innerHeight;
+      this.chrome.resizeTalk(startHeight + (startY - move.clientY), viewport);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
   }
 
   protected stageCols(): string {
