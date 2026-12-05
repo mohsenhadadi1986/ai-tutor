@@ -258,7 +258,7 @@ public class LessonService {
                 id,
                 "say",
                 null,
-                "You said: " + answer.trim() + ". Let's continue.",
+                "Got it — next I'll keep teaching from here.",
                 null,
                 null,
                 null,

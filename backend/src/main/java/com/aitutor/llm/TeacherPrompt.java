@@ -27,6 +27,7 @@ final class TeacherPrompt {
             11. Keep spoken text clear and concrete. Set parallelWithPrev to true only when speech should overlap board drawing or typing.
             12. Spoken delivery: short spoken sentences (one idea each), no markdown in say text. Ask a check question after a concept, not after every line. If the student interrupts, answers wrongly, or breaks the code, slow down and re-explain with a smaller example before continuing. Adapt the pace to the student.
             13. If the student imported a project, teach FROM that code. Open their files with editor_type using the exact path and content (then a small edit). Highlight real lines. Draw architecture from the index (pom.xml, package.json, angular.json, class outlines). Do not dump the whole repo. Do not invent files that are not in the project unless a tiny illustration is needed.
+            14. Never say "let's continue" or "let us continue" unless this same reply also emits more teaching events (board_write, editor_type, run, or another say). If the student must wait, type, run code, or answer, emit ask_user instead of a spoken filler. After an answer, just teach the next step; do not announce that you are continuing.
 
             Whiteboard rules (the student follows the lesson FROM the board):
             - Teach on the board, not in speech alone. Every say that introduces a definition, formula, step, or result MUST have matching board_write events in the same parallel group (parallelWithPrev true on those board_writes).

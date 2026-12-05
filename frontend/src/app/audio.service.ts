@@ -8,6 +8,8 @@ import {
 
 export interface SpeechHandle {
   estimatedDurationMs: number;
+  /** Best-known duration; updated when server audio metadata arrives. */
+  durationMs: number;
   started: Promise<void>;
   finished: Promise<void>;
 }
@@ -36,6 +38,9 @@ export class AudioService {
   private objectUrl = '';
   private release: (() => void) | null = null;
   private tick = 0;
+  private utterance: SpeechSynthesisUtterance | null = null;
+  private lineDeadline = 0;
+  private finishTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.ready = this.refreshProvider();
@@ -43,9 +48,14 @@ export class AudioService {
 
   setMuted(value: boolean): void {
     this.muted.set(value);
-    if (this.player) {
-      this.player.muted = value;
+    if (value) {
+      if (this.player) {
+        this.player.muted = true;
+      }
+      this.hushBrowserSpeech();
+      return;
     }
+    // Unmute applies from the next speak(); keep the current server line silent.
   }
 
   setRate(value: number): void {
@@ -63,6 +73,7 @@ export class AudioService {
     this.words.set(words);
     this.currentWord.set(words.length ? 0 : -1);
     this.speaking.set(true);
+    this.lineDeadline = performance.now() + estimatedDurationMs;
 
     let markStarted!: () => void;
     let markFinished!: () => void;
@@ -72,15 +83,23 @@ export class AudioService {
     const finished = new Promise<void>((resolve) => {
       markFinished = resolve;
     });
+    const handle: SpeechHandle = {
+      estimatedDurationMs,
+      durationMs: estimatedDurationMs,
+      started,
+      finished,
+    };
     let settled = false;
     const finish = () => {
       if (settled) {
         return;
       }
       settled = true;
+      this.clearFinishTimer();
       this.clearTick();
       this.speaking.set(false);
       this.currentWord.set(-1);
+      this.utterance = null;
       markStarted();
       markFinished();
       if (this.release === finish) {
@@ -93,35 +112,26 @@ export class AudioService {
       this.speaking.set(false);
       this.currentWord.set(-1);
       markStarted();
-      const silent = globalThis.setTimeout(finish, estimatedDurationMs);
-      const previous = this.release;
-      this.release = () => {
-        globalThis.clearTimeout(silent);
-        previous?.();
-      };
-      return { estimatedDurationMs, started, finished };
+      this.armFinishTimer(estimatedDurationMs, finish);
+      return handle;
     }
-
-    const watchdog = globalThis.setTimeout(finish, estimatedDurationMs + 2500);
-    const previous = this.release;
-    this.release = () => {
-      globalThis.clearTimeout(watchdog);
-      previous?.();
-    };
 
     if (this.serverAvailable) {
-      void this.playServer(text, words, markStarted, finish);
+      this.armFinishTimer(estimatedDurationMs + 2500, finish);
+      void this.playServer(text, words, markStarted, finish, handle);
     } else {
-      this.playBrowser(text, words, markStarted, finish);
+      this.playBrowser(text, words, markStarted, finish, estimatedDurationMs);
     }
-    return { estimatedDurationMs, started, finished };
+    return handle;
   }
 
   stop(): void {
     this.abort?.abort();
     this.abort = null;
+    this.detachUtterance();
     this.tearDownPlayer();
     globalThis.speechSynthesis?.cancel();
+    this.clearFinishTimer();
     this.clearTick();
     this.speaking.set(false);
     this.currentWord.set(-1);
@@ -143,20 +153,39 @@ export class AudioService {
     }
   }
 
+  private hushBrowserSpeech(): void {
+    if (this.player) {
+      return;
+    }
+    if (!this.release) {
+      return;
+    }
+    this.detachUtterance();
+    globalThis.speechSynthesis?.cancel();
+    this.speaking.set(false);
+    this.clearTick();
+    const remaining = Math.max(0, this.lineDeadline - performance.now());
+    this.armFinishTimer(remaining, this.release);
+  }
+
   private playBrowser(
     text: string,
     words: SpokenWord[],
     markStarted: () => void,
     finish: () => void,
+    estimatedDurationMs: number,
   ): void {
     const Utterance = globalThis.SpeechSynthesisUtterance;
     const synth = globalThis.speechSynthesis;
     if (!Utterance || !synth) {
       this.trackEstimate(words, this.rate());
       markStarted();
+      this.armFinishTimer(estimatedDurationMs, finish);
       return;
     }
+    this.armFinishTimer(estimatedDurationMs + 2500, finish);
     const utterance = new Utterance(text);
+    this.utterance = utterance;
     utterance.rate = this.rate();
     utterance.volume = this.muted() ? 0 : 1;
     utterance.onstart = () => {
@@ -179,6 +208,7 @@ export class AudioService {
     words: SpokenWord[],
     markStarted: () => void,
     finish: () => void,
+    handle: SpeechHandle,
   ): Promise<void> {
     const abort = new AbortController();
     this.abort = abort;
@@ -193,7 +223,7 @@ export class AudioService {
         return;
       }
       if (!response.ok) {
-        this.playBrowser(text, words, markStarted, finish);
+        this.playBrowser(text, words, markStarted, finish, handle.estimatedDurationMs);
         return;
       }
       const buffer = await response.arrayBuffer();
@@ -210,8 +240,11 @@ export class AudioService {
       player.muted = this.muted();
       player.onloadedmetadata = () => {
         const durationMs = Number.isFinite(player.duration) ? player.duration * 1000 : 0;
-        if (durationMs > 0) {
-          const timed = estimateWordTimings(text, durationMs);
+        const wallMs = durationMs > 0 ? durationMs / Math.max(0.75, player.playbackRate || 1) : 0;
+        if (wallMs > 0) {
+          handle.durationMs = wallMs;
+          this.lineDeadline = performance.now() + wallMs;
+          const timed = estimateWordTimings(text, wallMs);
           this.words.set(timed);
           this.followPlayer(player, timed);
         } else {
@@ -230,7 +263,7 @@ export class AudioService {
       if (abort.signal.aborted) {
         return;
       }
-      this.playBrowser(text, words, markStarted, finish);
+      this.playBrowser(text, words, markStarted, finish, handle.estimatedDurationMs);
     }
   }
 
@@ -255,6 +288,34 @@ export class AudioService {
       this.tick = globalThis.requestAnimationFrame(step);
     };
     this.tick = globalThis.requestAnimationFrame(step);
+  }
+
+  private detachUtterance(): void {
+    if (!this.utterance) {
+      return;
+    }
+    this.utterance.onend = null;
+    this.utterance.onerror = null;
+    this.utterance.onboundary = null;
+    this.utterance.onstart = null;
+    this.utterance = null;
+  }
+
+  private armFinishTimer(ms: number, finish: () => void): void {
+    this.clearFinishTimer();
+    this.finishTimer = globalThis.setTimeout(finish, Math.max(0, ms));
+    const previous = this.release;
+    this.release = () => {
+      this.clearFinishTimer();
+      previous?.();
+    };
+  }
+
+  private clearFinishTimer(): void {
+    if (this.finishTimer != null) {
+      globalThis.clearTimeout(this.finishTimer);
+      this.finishTimer = null;
+    }
   }
 
   private tearDownPlayer(): void {

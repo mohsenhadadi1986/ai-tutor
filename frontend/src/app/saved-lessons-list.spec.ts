@@ -45,12 +45,7 @@ describe('SavedLessonsList', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('My lessons');
-    expect(fixture.nativeElement.textContent).not.toContain('binary search');
-
-    const toggle = fixture.nativeElement.querySelector('button.toggle') as HTMLButtonElement;
-    toggle.click();
-    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Saved lessons');
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('binary search');
@@ -73,8 +68,6 @@ describe('SavedLessonsList', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('button.toggle') as HTMLButtonElement).click();
-    fixture.detectChanges();
     const replay = fixture.nativeElement.querySelector('button.replay') as HTMLButtonElement;
     replay.click();
     await fixture.whenStable();
@@ -87,9 +80,6 @@ describe('SavedLessonsList', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('button.toggle') as HTMLButtonElement).click();
-    fixture.detectChanges();
-
     const del = fixture.nativeElement.querySelector('button.del') as HTMLButtonElement;
     del.click();
     await fixture.whenStable();

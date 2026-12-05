@@ -185,7 +185,7 @@ describe('Classroom', () => {
     expect((compiled.querySelector('input') as HTMLInputElement).value).toContain('Python HTTP API');
     expect(compiled.querySelector('[aria-label="Library"]')).toBeTruthy();
     expect(compiled.querySelector('[aria-label="Settings"]')).toBeTruthy();
-    expect(compiled.textContent).toContain('My lessons');
+    expect(compiled.textContent).toContain('Saved lessons');
     expect(compiled.textContent).toContain('Use my project');
     expect(compiled.querySelector('.turn')?.textContent).toContain('Ready');
     expect(compiled.querySelector('button.send')?.textContent).toContain('Send');
@@ -203,14 +203,19 @@ describe('Classroom', () => {
     expect(start).toHaveBeenCalledWith('binary search');
   });
 
-  it('shows a download button that stays disabled until there is a lesson', () => {
+  it('shows local save buttons that stay disabled until there is a lesson', () => {
     const fixture = TestBed.createComponent(Classroom);
     fixture.detectChanges();
-    const download = Array.from(
+    const labels = Array.from(
       fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Download lesson'));
-    expect(download).toBeTruthy();
-    expect(download!.disabled).toBe(true);
+    ).map((button) => button.textContent?.trim());
+    expect(labels).toContain('Board');
+    expect(labels).toContain('Code');
+    expect(labels).toContain('Both');
+    const both = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Both');
+    expect(both!.disabled).toBe(true);
   });
 
   it('shows a Run button and a terminal panel', () => {
@@ -265,7 +270,7 @@ describe('Classroom', () => {
     expect(fixture.nativeElement.querySelector('.turn')?.textContent).toContain('Tutor speaking');
     speaking.set(false);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.turn')?.textContent).toContain('Thinking');
+    expect(fixture.nativeElement.querySelector('.turn')?.textContent).toContain('Continuing');
     waitingForUser.set(true);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.turn')?.textContent).toContain('Your turn');
@@ -310,7 +315,7 @@ describe('Classroom', () => {
     fixture.detectChanges();
     const mute = Array.from(
       fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.trim() === 'Mute');
+    ).find((button) => button.textContent?.includes('Mute tutor voice'));
     const replayBtn = Array.from(
       fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
     ).find((button) => button.textContent?.trim() === 'Replay');

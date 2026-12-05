@@ -2,12 +2,21 @@ import { Component, computed, effect, ElementRef, HostListener, inject, signal, 
 import { RouterLink } from '@angular/router';
 import { AudioService } from './audio.service';
 import { BoardPane } from './board-pane';
+import { BoardService } from './board.service';
 import { ClassroomService } from './classroom.service';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorPane } from './editor-pane';
 import { TerminalPane } from './terminal-pane';
 import { EditorService } from './editor.service';
-import { buildLessonZip, lessonFileName, loadLessonFont, saveBlob } from './lesson-export';
+import { confirmInterruptLesson } from './interrupt-confirm';
+import {
+  buildLocalSave,
+  lessonFileName,
+  loadLessonFont,
+  LocalSaveKind,
+  saveBlob,
+} from './lesson-export';
+import { canRecordTab, recordTab } from './lesson-record';
 import { LessonClientService } from './lesson-client.service';
 import { LessonSessionService } from './lesson-session.service';
 import { OrchestratorService } from './orchestrator.service';
@@ -33,6 +42,7 @@ export class Classroom {
   private readonly orchestrator = inject(OrchestratorService);
   private readonly lessons = inject(LessonClientService);
   private readonly editor = inject(EditorService);
+  private readonly board = inject(BoardService);
   private readonly session = inject(LessonSessionService);
   private readonly speech = inject(SpeechService);
   private readonly audio = inject(AudioService);
@@ -73,6 +83,8 @@ export class Classroom {
   protected readonly title = this.lessons.title;
   protected readonly question = signal('');
   protected readonly exporting = signal(false);
+  protected readonly recording = signal(false);
+  private recordStop: (() => void) | null = null;
   protected readonly canDownload = computed(
     () => this.session.hasContent() || this.editor.files().length > 0,
   );
@@ -272,6 +284,9 @@ export class Classroom {
     if (this.listening()) {
       return 'Listening…';
     }
+    if (this.playing() && this.sessionOpen()) {
+      return 'Ask a question (interrupts the tutor)';
+    }
     if (this.speech.supported) {
       return 'Ask a question, or press Mic';
     }
@@ -306,6 +321,12 @@ export class Classroom {
       this.speech.stop();
       return;
     }
+    if (
+      !this.waitingForUser() &&
+      !confirmInterruptLesson(this.playing(), false, 'Using the microphone')
+    ) {
+      return;
+    }
     this.audio.stop();
     void this.speech
       .listen(() => {
@@ -313,7 +334,7 @@ export class Classroom {
           this.lessons.prepareAsk();
         }
       })
-      .then((text) => this.dispatchQuestion(text))
+      .then((text) => this.dispatchQuestion(text, true))
       .catch(() => {
         // aborted, no-speech, or unsupported — typed Send still works
       });
@@ -361,9 +382,16 @@ export class Classroom {
     }
   }
 
-  private dispatchQuestion(text: string): void {
+  private dispatchQuestion(text: string, alreadyConfirmed = false): void {
     const trimmed = text.trim();
     if (!trimmed) {
+      return;
+    }
+    if (
+      !alreadyConfirmed &&
+      !this.waitingForUser() &&
+      !confirmInterruptLesson(this.playing(), false, 'Asking a question')
+    ) {
       return;
     }
     this.speech.abort();
@@ -392,28 +420,70 @@ export class Classroom {
     }
   }
 
-  protected async download(): Promise<void> {
-    if (!this.canDownload() || this.exporting()) {
+  protected canSaveBoard(): boolean {
+    return this.session.boardNotes().length > 0 || this.board.pages().some((page) => page.marks.length > 0);
+  }
+
+  protected canSaveCode(): boolean {
+    return this.editor.files().length > 0 || (this.session.runs().length ?? 0) > 0;
+  }
+
+  protected canRecord(): boolean {
+    return canRecordTab();
+  }
+
+  protected async download(kind: LocalSaveKind = 'both'): Promise<void> {
+    const allowed =
+      kind === 'board' ? this.canSaveBoard() : kind === 'code' ? this.canSaveCode() : this.canDownload();
+    if (!allowed || this.exporting()) {
       return;
     }
     this.exporting.set(true);
     try {
       const fontBytes = await loadLessonFont();
-      const blob = await buildLessonZip(
+      const result = await buildLocalSave(
         {
           title: this.title(),
           spoken: this.session.spoken(),
           board: this.session.boardNotes(),
           files: this.editor.files(),
           runs: this.session.runs(),
+          pages: this.board.pages(),
         },
+        kind,
         { fontBytes },
       );
-      saveBlob(blob, lessonFileName(this.title()));
+      saveBlob(result.blob, result.name);
     } catch {
-      this.lessons.error.set('Could not build the lesson zip.');
+      this.lessons.error.set('Could not save the lesson on this device.');
     } finally {
       this.exporting.set(false);
+    }
+  }
+
+  protected async toggleRecord(): Promise<void> {
+    if (this.recording()) {
+      this.recordStop?.();
+      return;
+    }
+    if (!canRecordTab() || this.exporting()) {
+      return;
+    }
+    this.recording.set(true);
+    try {
+      const result = await recordTab({
+        onStart: (stop) => {
+          this.recordStop = stop;
+        },
+      });
+      if (result) {
+        saveBlob(result, `${lessonFileName(this.title()).replace(/-lesson\.zip$/, '')}-recording.webm`);
+      }
+    } catch {
+      this.lessons.error.set('Could not record this tab. Pick this classroom tab in the browser prompt.');
+    } finally {
+      this.recordStop = null;
+      this.recording.set(false);
     }
   }
 }

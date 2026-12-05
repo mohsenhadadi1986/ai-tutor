@@ -7,50 +7,46 @@ import { lessonTimeline } from './spoken-format';
 @Component({
   selector: 'app-saved-lessons',
   template: `
-    <section class="library" [class.open]="open()">
+    <section class="library">
       <div class="bar">
-        <button type="button" class="toggle" (click)="toggle()" [attr.aria-expanded]="open()">
-          My lessons
+        <p class="heading">
+          Saved lessons
           @if (items().length) {
             <span class="count">{{ items().length }}</span>
           }
-        </button>
-        @if (open()) {
-          <button type="button" (click)="refresh()">Refresh</button>
-        }
+        </p>
+        <button type="button" (click)="refresh()">Refresh</button>
       </div>
-      @if (open()) {
-        @if (error()) {
-          <p class="err" role="alert">{{ error() }}</p>
-        }
-        @if (items().length === 0) {
-          <p class="empty">No saved lessons yet.</p>
-        } @else {
-          <ul>
-            @for (item of items(); track item.id) {
-              <li [class.active]="item.id === activeId()">
-                <button type="button" class="item" (click)="openLesson(item)">
-                  <span class="topic">{{ item.topic }}</span>
-                  <time>{{ when(item.createdAt) }}</time>
-                </button>
-                <div class="item-actions">
-                  <button type="button" class="replay" (click)="replayLesson(item, $event)">Replay</button>
-                  <button type="button" class="del" (click)="remove(item, $event)">Delete</button>
-                </div>
-              </li>
+      @if (error()) {
+        <p class="err" role="alert">{{ error() }}</p>
+      }
+      @if (items().length === 0) {
+        <p class="empty">No saved lessons yet.</p>
+      } @else {
+        <ul>
+          @for (item of items(); track item.id) {
+            <li [class.active]="item.id === activeId()">
+              <button type="button" class="item" (click)="openLesson(item)">
+                <span class="topic">{{ item.topic }}</span>
+                <time>{{ when(item.createdAt) }}</time>
+              </button>
+              <div class="item-actions">
+                <button type="button" class="replay" (click)="replayLesson(item, $event)">Replay</button>
+                <button type="button" class="del" (click)="remove(item, $event)">Delete</button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+      @if (timeline().length) {
+        <div class="timeline" aria-label="Lesson timeline">
+          <p class="tl-label">Timeline</p>
+          <ol>
+            @for (step of timeline(); track $index) {
+              <li>{{ step }}</li>
             }
-          </ul>
-        }
-        @if (timeline().length) {
-          <div class="timeline" aria-label="Lesson timeline">
-            <p class="tl-label">Timeline</p>
-            <ol>
-              @for (step of timeline(); track $index) {
-                <li>{{ step }}</li>
-              }
-            </ol>
-          </div>
-        }
+          </ol>
+        </div>
       }
     </section>
   `,
@@ -68,27 +64,18 @@ import { lessonTimeline } from './spoken-format';
       align-items: center;
       gap: 8px;
     }
-    .toggle {
+    .heading {
       margin: 0;
       flex: 1;
       display: flex;
       align-items: center;
       gap: 8px;
-      border: 0;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font: inherit;
       font-size: 12px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--text);
+      color: var(--text-muted);
       font-weight: 650;
-      background: var(--surface-2);
-      box-shadow: inset 0 0 0 1px var(--border);
-      cursor: pointer;
-      text-align: left;
     }
-    .toggle:focus-visible,
     button:focus-visible {
       outline: 2px solid var(--focus);
       outline-offset: 2px;
@@ -102,7 +89,7 @@ import { lessonTimeline } from './spoken-format';
       padding: 0 7px;
       font-size: 11px;
     }
-    .bar button:not(.toggle),
+    .bar button,
     .del,
     .replay {
       border: 0;
@@ -123,8 +110,6 @@ import { lessonTimeline } from './spoken-format';
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 12rem;
-      overflow: auto;
     }
     li {
       display: flex;
@@ -196,8 +181,6 @@ import { lessonTimeline } from './spoken-format';
       display: flex;
       flex-direction: column;
       gap: 4px;
-      max-height: 7rem;
-      overflow: auto;
       color: var(--text);
       font-size: 13px;
       line-height: 1.4;
@@ -211,7 +194,6 @@ export class SavedLessonsList {
   readonly playRequested = output<SavedLessonDetail>();
   readonly items = signal<SavedLessonSummary[]>([]);
   readonly error = signal('');
-  readonly open = signal(false);
   readonly activeId = signal('');
   readonly timeline = signal<string[]>([]);
 
@@ -221,10 +203,6 @@ export class SavedLessonsList {
         void this.refresh();
       }
     });
-  }
-
-  toggle(): void {
-    this.open.update((open) => !open);
   }
 
   async refresh(): Promise<void> {

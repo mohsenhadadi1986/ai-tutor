@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { buildLessonZip, lessonFileName, lessonOutline } from './lesson-export';
+import { buildLessonZip, buildLocalSave, lessonFileName, lessonMarkdown, lessonOutline } from './lesson-export';
 
 describe('lesson export', () => {
   it('builds a zip with a unicode PDF and code at relative paths', async () => {
@@ -88,5 +88,79 @@ describe('lesson export', () => {
       }),
     ).toEqual(expect.arrayContaining(['1. Insert', '2. Search']));
     expect(lessonFileName('Binary search tree in python')).toBe('binary-search-tree-in-python-lesson.zip');
+  });
+
+  it('saves code as a single file and board as a zip of pages', async () => {
+    const code = await buildLocalSave(
+      {
+        title: 'Two Sum',
+        spoken: [],
+        board: [],
+        files: [{ path: 'main.py', language: 'python', content: 'print(1)\n' }],
+      },
+      'code',
+    );
+    expect(code.name).toBe('main.py');
+    expect(await code.blob.text()).toContain('print(1)');
+
+    const board = await buildLocalSave(
+      {
+        title: 'Two Sum',
+        spoken: ['Use a map.'],
+        board: [{ mode: 'text', content: 'hash map' }],
+        files: [],
+        pages: [
+          {
+            id: '1',
+            marks: [
+              {
+                id: 'm1',
+                mode: 'text',
+                content: 'hash map',
+                emphasis: 'normal',
+                math: false,
+                current: false,
+                lines: ['hash map'],
+                revealed: 'hash map',
+                revealedLines: ['hash map'],
+                progress: 1,
+                top: 24,
+                height: 34,
+                width: 200,
+                textX: 24,
+                textBaseline: 48,
+                lineHeight: 34,
+                arrowY: 0,
+                arrowWidth: 0,
+              },
+            ],
+          },
+        ],
+      },
+      'board',
+    );
+    expect(board.name).toContain('-board.zip');
+    const zip = await JSZip.loadAsync(board.blob);
+    expect(zip.file('board/page-1.svg')).toBeTruthy();
+    expect(zip.file('board.pdf')).toBeTruthy();
+    const svg = await zip.file('board/page-1.svg')?.async('string');
+    expect(svg).toContain('hash map');
+  });
+
+  it('includes lesson.json and markdown in the combined zip', async () => {
+    const result = await buildLocalSave(
+      {
+        title: 'Two Sum',
+        spoken: ['Use a hash map.'],
+        board: [{ mode: 'text', content: 'One pass' }],
+        files: [{ path: 'main.py', language: 'python', content: 'print(1)' }],
+      },
+      'both',
+    );
+    const zip = await JSZip.loadAsync(result.blob);
+    expect(zip.file('lesson.md')).toBeTruthy();
+    expect(zip.file('lesson.json')).toBeTruthy();
+    expect(await zip.file('lesson.md')?.async('string')).toContain('Use a hash map.');
+    expect(lessonMarkdown({ title: 'X', spoken: ['Hi'], board: [], files: [] })).toContain('Hi');
   });
 });

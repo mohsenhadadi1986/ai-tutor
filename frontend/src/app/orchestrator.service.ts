@@ -1,8 +1,8 @@
 import { Injectable, signal } from '@angular/core';
-import { AudioService } from './audio.service';
+import { AudioService, SpeechHandle } from './audio.service';
 import { normalizeEmphasis } from './board-math';
 import { BoardMode, BoardService } from './board.service';
-import { boardWriteDuration } from './board-text';
+import { splitBoardWriteDurations } from './board-text';
 import { RunRecord } from './code-run';
 import { CodeRunnerService } from './code-runner.service';
 import { EditorService } from './editor.service';
@@ -24,6 +24,7 @@ export class OrchestratorService {
   private waiters: Array<() => void> = [];
   private currentTasks: Promise<unknown>[] = [];
   private speechMs: number | null = null;
+  private speechStarted: Promise<void> | null = null;
   private activeGroup = false;
   private userReply: (() => void) | null = null;
   private replayMode = false;
@@ -157,6 +158,7 @@ export class OrchestratorService {
     this.awaitingMore = false;
     this.currentTasks = [];
     this.speechMs = null;
+    this.speechStarted = null;
     this.activeGroup = false;
     this.replayMode = false;
     this.silentReplay = false;
@@ -235,13 +237,21 @@ export class OrchestratorService {
           continue;
         }
         this.activeGroup = true;
+        const writes = group.filter((event) => event.type === 'board_write');
         for (const event of group) {
+          if (event.type === 'board_write') {
+            continue;
+          }
           this.startEvent(event);
+        }
+        if (writes.length > 0) {
+          this.currentTasks.push(this.playBoardGroup(writes, token));
         }
         this.startReadyParallels();
         await this.awaitCurrent(token);
         this.activeGroup = false;
         this.speechMs = null;
+        this.speechStarted = null;
         if (token !== this.token) {
           return;
         }
@@ -280,7 +290,7 @@ export class OrchestratorService {
       this.session.recordSay(text);
       this.transcript.set(text);
       const handle = this.speakLine(text);
-      this.speechMs = handle.estimatedDurationMs;
+      this.noteSpeech(handle);
       if (this.replayMode) {
         this.currentTasks.push(handle.finished);
         return;
@@ -298,7 +308,7 @@ export class OrchestratorService {
       this.session.recordSay(text);
       this.transcript.set(text);
       const handle = this.speakLine(text);
-      this.speechMs = handle.estimatedDurationMs;
+      this.noteSpeech(handle);
       this.currentTasks.push(handle.finished);
       return;
     }
@@ -315,20 +325,7 @@ export class OrchestratorService {
       return;
     }
     if (event.type === 'board_write') {
-      const mode: BoardMode = event.mode ?? 'text';
-      const emphasis = normalizeEmphasis(event.emphasis);
-      const content = event.content ?? '';
-      this.session.recordBoard(mode, content, emphasis);
-      const duration =
-        mode === 'plot' || mode === 'draw' || mode === 'shape'
-          ? Math.min(2200, Math.max(1400, this.speechMs ?? 1600))
-          : boardWriteDuration(content, this.speechMs);
-      const write = this.boardWriteChain.then(() => this.board.write(mode, content, duration, { emphasis }));
-      this.boardWriteChain = write.then(
-        () => undefined,
-        () => undefined,
-      );
-      this.currentTasks.push(write);
+      this.currentTasks.push(this.playBoardGroup([event], this.token));
       return;
     }
     if (event.type === 'run') {
@@ -346,11 +343,54 @@ export class OrchestratorService {
     }
   }
 
-  private speakLine(text: string): { estimatedDurationMs: number; finished: Promise<void> } {
+  private speakLine(text: string): SpeechHandle {
     if (this.silentReplay) {
-      return { estimatedDurationMs: 400, finished: Promise.resolve() };
+      return {
+        estimatedDurationMs: 400,
+        durationMs: 400,
+        started: Promise.resolve(),
+        finished: Promise.resolve(),
+      };
     }
     return this.audio.speak(text);
+  }
+
+  private noteSpeech(handle: SpeechHandle): void {
+    this.speechMs = handle.estimatedDurationMs;
+    this.speechStarted = handle.started.then(() => {
+      this.speechMs = handle.durationMs;
+    });
+  }
+
+  private async playBoardGroup(writes: TutorEvent[], token: number): Promise<void> {
+    if (this.speechStarted) {
+      await this.speechStarted;
+    }
+    if (token !== this.token) {
+      return;
+    }
+    if (writes[0] && !writes[0].parallelWithPrev) {
+      this.board.clearCurrent();
+    }
+    const durations = splitBoardWriteDurations(writes, this.speechMs);
+    for (let i = 0; i < writes.length; i++) {
+      if (token !== this.token) {
+        return;
+      }
+      const event = writes[i];
+      const mode: BoardMode = event.mode ?? 'text';
+      const emphasis = normalizeEmphasis(event.emphasis);
+      const content = event.content ?? '';
+      this.lastEventId.set(event.id);
+      this.session.recordBoard(mode, content, emphasis);
+      const duration = durations[i] ?? 180;
+      const write = this.boardWriteChain.then(() => this.board.write(mode, content, duration, { emphasis }));
+      this.boardWriteChain = write.then(
+        () => undefined,
+        () => undefined,
+      );
+      await write;
+    }
   }
 
   private waitForAnswer(): Promise<void> {

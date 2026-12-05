@@ -7,7 +7,7 @@ import {
   toDisplayLatex,
   unwrapMathDelimiters,
 } from './board-math';
-import { boardWriteDuration, revealLines, wrapBoardText } from './board-text';
+import { boardWriteDuration, revealLines, splitBoardWriteDurations, wrapBoardText } from './board-text';
 
 describe('board math', () => {
   it('defaults unknown emphasis to normal', () => {
@@ -76,5 +76,19 @@ describe('board math', () => {
   it('slows writing for long formulas and keeps short labels readable', () => {
     expect(boardWriteDuration('map', 1000)).toBe(1000);
     expect(boardWriteDuration('$E_n = n^2 \\pi^2 \\hbar^2 / (2 m L^2)$', 800)).toBeGreaterThan(900);
+  });
+
+  it('splits one spoken line across N board writes', () => {
+    const durations = splitBoardWriteDurations(
+      [
+        { mode: 'text', content: 'one' },
+        { mode: 'text', content: 'two' },
+        { mode: 'text', content: 'three' },
+      ],
+      3000,
+    );
+    expect(durations).toHaveLength(3);
+    expect(durations.reduce((sum, ms) => sum + ms, 0)).toBe(3000);
+    expect(splitBoardWriteDurations([{ mode: 'text', content: 'map' }], 2400)).toEqual([2400]);
   });
 });

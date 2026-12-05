@@ -36,6 +36,8 @@ class TeacherPromptTest {
         assertTrue(system.contains("short spoken"));
         assertTrue(system.contains("slow down"));
         assertTrue(system.contains("adapt"));
+        assertTrue(system.contains("never say") && system.contains("let's continue"));
+        assertTrue(system.contains("ask_user"));
     }
 
     @Test
