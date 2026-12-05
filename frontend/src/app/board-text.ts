@@ -251,6 +251,42 @@ export function boardWriteDuration(content: string, speechMs: number | null): nu
   return readable;
 }
 
+export function boardWriteWeight(mode: string | undefined, content: string): number {
+  if (mode === 'plot' || mode === 'draw' || mode === 'shape') {
+    return 1600;
+  }
+  if (mode === 'image') {
+    return 400;
+  }
+  if (isNewPage(mode)) {
+    return 180;
+  }
+  return boardWriteDuration(content, null);
+}
+
+/** Split one spoken line across N serialized board writes so ink ends with speech. */
+export function splitBoardWriteDurations(
+  items: Array<{ mode?: string; content?: string }>,
+  speechMs: number | null,
+): number[] {
+  if (items.length === 0) {
+    return [];
+  }
+  const weights = items.map((item) => boardWriteWeight(item.mode, item.content ?? ''));
+  if (!speechMs || speechMs <= 0) {
+    return weights;
+  }
+  if (items.length === 1) {
+    return [Math.max(180, Math.round(speechMs))];
+  }
+  const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+  const durations = weights.map((weight) => Math.max(180, Math.round((speechMs * weight) / total)));
+  const diff = Math.round(speechMs) - durations.reduce((sum, ms) => sum + ms, 0);
+  const index = durations.indexOf(Math.max(...durations));
+  durations[index] = Math.max(180, durations[index] + diff);
+  return durations;
+}
+
 function wrapLine(text: string, maxWidth: number, fontSize: number): string[] {
   const limit = Math.max(24, maxWidth);
   if (estimateTextWidth(text, fontSize) <= limit) {

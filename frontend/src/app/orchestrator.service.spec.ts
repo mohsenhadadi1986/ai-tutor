@@ -66,6 +66,7 @@ describe('OrchestratorService', () => {
         speech.push(pending);
         return {
           estimatedDurationMs: 1000,
+          durationMs: 1000,
           started: Promise.resolve(),
           finished: pending.promise,
         };
@@ -180,6 +181,62 @@ describe('OrchestratorService', () => {
 
     speech[0].resolve();
     await done;
+  });
+
+  it('waits for speech to start and splits duration across N board writes', async () => {
+    let markStarted!: () => void;
+    audio.speak.mockImplementation((text: string) => {
+      said.push(text);
+      const pending = gate();
+      speech.push(pending);
+      const handle = {
+        estimatedDurationMs: 1000,
+        durationMs: 1000,
+        started: new Promise<void>((resolve) => {
+          markStarted = resolve;
+        }),
+        finished: pending.promise,
+      };
+      return handle;
+    });
+
+    const done = service.play([
+      say('s', 'Hello'),
+      { id: 'b1', type: 'board_write', parallelWithPrev: true, mode: 'text', content: 'one' },
+      { id: 'b2', type: 'board_write', parallelWithPrev: true, mode: 'text', content: 'two' },
+      { id: 'b3', type: 'board_write', parallelWithPrev: true, mode: 'text', content: 'three' },
+    ]);
+
+    await flush();
+    expect(board.write).not.toHaveBeenCalled();
+    const handle = audio.speak.mock.results[0]?.value as { durationMs: number };
+    handle.durationMs = 3000;
+    markStarted();
+    for (let i = 0; i < 20 && board.write.mock.calls.length < 3; i++) {
+      await flush();
+    }
+    const durations = board.write.mock.calls.map((call) => call[2] as number);
+    expect(durations).toHaveLength(3);
+    expect(durations.reduce((sum, ms) => sum + ms, 0)).toBe(3000);
+    expect(durations.every((ms) => ms >= 180)).toBe(true);
+    expect(speech[0]).toBeDefined();
+    speech[0].resolve();
+    await done;
+  });
+
+  it('holdForFollowUp and pauseForStudent cancel the runner without resetting it', async () => {
+    const live = service.beginLive();
+    service.enqueue(say('1', 'one'));
+    await flush();
+    runner.reset.mockClear();
+    runner.cancel.mockClear();
+    service.holdForFollowUp();
+    expect(runner.cancel).toHaveBeenCalled();
+    expect(runner.reset).not.toHaveBeenCalled();
+    service.pauseForStudent();
+    expect(runner.cancel).toHaveBeenCalled();
+    expect(runner.reset).not.toHaveBeenCalled();
+    await live;
   });
 
   it('keeps spoken notes after interrupt so the lesson can be downloaded', async () => {

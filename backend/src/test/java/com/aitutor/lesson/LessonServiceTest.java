@@ -47,7 +47,7 @@ class LessonServiceTest {
         assertTrue(types.contains("progress"));
         assertTrue(socket.progressStages().contains("planning"));
         assertTrue(socket.progressStages().contains("writing_board"));
-        assertTrue(socket.eventTexts().stream().anyMatch(text -> text.contains("You said: the HTTP response")));
+        assertTrue(socket.eventTexts().stream().anyMatch(text -> text.contains("Got it") && text.contains("next I'll")));
         assertTrue(socket.eventCount() >= 8);
         assertTrue(
                 socket.eventTypes()

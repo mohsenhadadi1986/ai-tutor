@@ -4,10 +4,20 @@ import {
   formatRunLog,
   formatRunResult,
   looksLikeAngularProject,
+  PYTHON_HEAVY_RUN_TIMEOUT_MS,
+  PYTHON_RUN_TIMEOUT_MS,
+  pythonRunTimeoutMs,
   unsupportedMessage,
 } from './code-run';
 
 describe('code-run', () => {
+  it('uses a longer python timeout for first-plot packages', () => {
+    expect(pythonRunTimeoutMs([], 'print(1)')).toBe(PYTHON_RUN_TIMEOUT_MS);
+    expect(pythonRunTimeoutMs(['matplotlib'], 'import matplotlib.pyplot as plt')).toBe(
+      PYTHON_HEAVY_RUN_TIMEOUT_MS,
+    );
+  });
+
   it('classifies python, javascript, and typescript snippets', () => {
     expect(classifyRun('python', 'main.py', 'print(1)')).toBe('python');
     expect(classifyRun('javascript', 'main.js', 'console.log(1)')).toBe('javascript');

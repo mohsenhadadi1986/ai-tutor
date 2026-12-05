@@ -5,28 +5,21 @@ import { ProjectService } from './project.service';
 @Component({
   selector: 'app-project-panel',
   template: `
-    <div class="project">
-      <button
-        type="button"
-        class="toggle"
-        (click)="toggle()"
-        [disabled]="disabled()"
-        [class.open]="open()"
-        [attr.aria-expanded]="open()"
-      >
-        Use my project
-      </button>
+    <section class="project">
+      <div class="head">
+        <p class="heading">Use my project</p>
+        @if (summary()) {
+          <button type="button" class="clear" (click)="clear()" [disabled]="disabled()">Clear</button>
+        }
+      </div>
       @if (summary()) {
         <p class="using">Using {{ summary() }}</p>
-        <button type="button" class="clear" (click)="clear()" [disabled]="disabled()">Clear</button>
       }
-    </div>
-    @if (open()) {
       <div class="panel" [class.busy]="busy()">
         <p class="hint">Upload a zip, pick a folder, or paste a public GitHub URL. Build folders are skipped.</p>
         <div class="row">
-          <button type="button" (click)="pickZip()" [disabled]="busy()">Upload .zip</button>
-          <button type="button" (click)="pickFolder()" [disabled]="busy()">Choose folder</button>
+          <button type="button" (click)="pickZip()" [disabled]="busy() || disabled()">Upload .zip</button>
+          <button type="button" (click)="pickFolder()" [disabled]="busy() || disabled()">Choose folder</button>
         </div>
         <input #zipInput class="hidden" type="file" accept=".zip,application/zip" (change)="onZip($event)" />
         <input
@@ -45,25 +38,38 @@ import { ProjectService } from './project.service';
               [value]="github()"
               (input)="github.set($any($event.target).value)"
               placeholder="https://github.com/owner/repo"
-              [disabled]="busy()"
+              [disabled]="busy() || disabled()"
             />
           </label>
-          <button type="submit" [disabled]="busy() || !github().trim()">Fetch</button>
+          <button type="submit" [disabled]="busy() || disabled() || !github().trim()">Fetch</button>
         </form>
         @if (error()) {
           <p class="fail" role="alert">{{ error() }}</p>
         }
       </div>
-    }
+    </section>
   `,
   styles: `
     .project {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .head {
+      display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
     }
-    .toggle,
+    .heading {
+      margin: 0;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 650;
+    }
     .clear,
     .panel button {
       border: 0;
@@ -76,17 +82,11 @@ import { ProjectService } from './project.service';
       background: transparent;
       box-shadow: inset 0 0 0 1px var(--border);
     }
-    .toggle:focus-visible,
     .clear:focus-visible,
     .panel button:focus-visible,
     .github input:focus-visible {
       outline: 2px solid var(--focus);
       outline-offset: 2px;
-    }
-    .toggle.open {
-      color: var(--accent-ink);
-      background: var(--accent);
-      box-shadow: none;
     }
     .using {
       margin: 0;
@@ -113,11 +113,16 @@ import { ProjectService } from './project.service';
     }
     .github {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
       gap: 8px;
     }
     .github label {
-      flex: 1 1 12rem;
+      display: block;
+      min-width: 0;
+    }
+    .github button {
+      width: 100%;
     }
     .github input {
       box-sizing: border-box;
@@ -157,7 +162,6 @@ export class ProjectPanel {
   readonly cleared = output<void>();
   private readonly zipInput = viewChild<ElementRef<HTMLInputElement>>('zipInput');
   private readonly folderInput = viewChild<ElementRef<HTMLInputElement>>('folderInput');
-  protected readonly open = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly github = signal('');
@@ -169,11 +173,6 @@ export class ProjectPanel {
 
   protected pickFolder(): void {
     this.folderInput()?.nativeElement.click();
-  }
-
-  protected toggle(): void {
-    this.open.update((on) => !on);
-    this.error.set('');
   }
 
   protected clear(): void {
@@ -222,7 +221,6 @@ export class ProjectPanel {
     try {
       const project = await work();
       this.summary.set(projectSummary(project));
-      this.open.set(false);
       this.imported.emit(project);
     } catch (err) {
       this.error.set(messageOf(err));

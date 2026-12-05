@@ -98,19 +98,17 @@
         </div>
         <div class="group">
           <p class="group-label">Voice</p>
-          <div class="row">
-            <span>Mute</span>
-            <button
-              type="button"
-              class="ghost"
-              (click)="toggleMute()"
-              [class.on]="muted()"
-              [attr.aria-pressed]="muted()"
-              [title]="ttsProvider() === 'server' ? 'Mute quality TTS' : 'Mute browser voice'"
-            >
-              {{ muted() ? 'Unmute' : 'Mute' }}
-            </button>
-          </div>
+          <button
+            type="button"
+            class="row row-btn"
+            (click)="toggleMute()"
+            [class.on]="muted()"
+            [attr.aria-pressed]="muted()"
+            [title]="ttsProvider() === 'server' ? 'Mute quality TTS' : 'Mute browser voice'"
+          >
+            <span>Mute tutor voice</span>
+            <span>{{ muted() ? 'Unmute' : 'Mute' }}</span>
+          </button>
           <div class="row">
             <label class="speed">
               Speed
@@ -136,15 +134,30 @@
           </label>
         </div>
         <div class="group">
-          <p class="group-label">Lesson</p>
-          <button
-            type="button"
-            class="ghost download"
-            (click)="download()"
-            [disabled]="!canDownload() || exporting()"
-          >
-            Download lesson (.zip)
-          </button>
+          <p class="group-label">Save locally</p>
+          <p class="hint">Files stay on this device. Nothing is uploaded.</p>
+          <div class="save-row">
+            <button type="button" class="ghost download" (click)="download('board')" [disabled]="!canSaveBoard() || exporting()">
+              Board
+            </button>
+            <button type="button" class="ghost download" (click)="download('code')" [disabled]="!canSaveCode() || exporting()">
+              Code
+            </button>
+            <button type="button" class="ghost download" (click)="download('both')" [disabled]="!canDownload() || exporting()">
+              Both
+            </button>
+          </div>
+          @if (canRecord()) {
+            <button
+              type="button"
+              class="ghost download"
+              (click)="toggleRecord()"
+              [class.on]="recording()"
+              [disabled]="exporting()"
+            >
+              {{ recording() ? 'Stop & save recording' : 'Record tab' }}
+            </button>
+          }
         </div>
         <div class="group">
           <p class="group-label">Services</p>
@@ -273,6 +286,7 @@
           [class.listening]="listening()"
           [attr.aria-pressed]="listening()"
           [attr.aria-label]="listening() ? 'Stop microphone' : 'Start microphone'"
+          [title]="playing() && !waitingForUser() ? 'Mic (interrupts the tutor)' : 'Microphone'"
           aria-keyshortcuts="Alt+M"
         >
           {{ listening() ? 'Stop' : 'Mic' }}
@@ -286,10 +300,18 @@
             (input)="question.set($any($event.target).value)"
             [placeholder]="askPlaceholder()"
             [disabled]="!sessionOpen()"
+            [title]="playing() && !waitingForUser() ? 'Asking interrupts the tutor' : ''"
             aria-keyshortcuts="Enter"
           />
         </label>
-        <button type="submit" class="ask-btn send" [disabled]="!canSubmitQuestion()">Send</button>
+        <button
+          type="submit"
+          class="ask-btn send"
+          [disabled]="!canSubmitQuestion()"
+          [title]="playing() && !waitingForUser() ? 'Send (interrupts the tutor)' : 'Send'"
+        >
+          Send
+        </button>
       </div>
     </form>
   </footer>

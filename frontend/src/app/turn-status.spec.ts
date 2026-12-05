@@ -45,10 +45,10 @@ describe('turnStatus', () => {
     });
   });
 
-  it('shows thinking while a live lesson is waiting on the model', () => {
+  it('shows continuing while the lesson is playing and not waiting for the student', () => {
     expect(turnStatus({ ...idle, playing: true, sessionOpen: true })).toEqual({
-      kind: 'thinking',
-      label: 'Thinking',
+      kind: 'continuing',
+      label: 'Continuing',
     });
     expect(turnStatus({ ...idle, sessionOpen: true, progressLabel: 'Writing board...' })).toEqual({
       kind: 'thinking',

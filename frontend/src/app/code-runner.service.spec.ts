@@ -107,6 +107,7 @@ describe('CodeRunnerService', () => {
       expect.objectContaining({
         kind: 'python',
         packages: ['numpy', 'matplotlib'],
+        timeoutMs: 45_000,
       }),
     );
     expect(result.figureCount).toBe(1);
