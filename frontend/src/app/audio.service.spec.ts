@@ -51,6 +51,43 @@ describe('AudioService', () => {
     expect(audio.currentWord()).toBe(-1);
   });
 
+  it('cancels in-flight browser speech on mute and still finishes on the original timer', async () => {
+    const spoken: FakeUtterance[] = [];
+    const cancel = vi.fn();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+    vi.stubGlobal('speechSynthesis', {
+      speak(utterance: FakeUtterance) {
+        spoken.push(utterance);
+        utterance.onstart?.();
+      },
+      cancel,
+    });
+    const audio = new AudioService();
+    await audio.ready;
+    vi.useFakeTimers();
+    const handle = audio.speak('Hello from the tutor');
+    await handle.started;
+    expect(spoken).toHaveLength(1);
+    expect(audio.speaking()).toBe(true);
+
+    audio.setMuted(true);
+    expect(cancel).toHaveBeenCalled();
+    expect(audio.speaking()).toBe(false);
+    expect(spoken[0].onend).toBeNull();
+
+    let finished = false;
+    void handle.finished.then(() => {
+      finished = true;
+    });
+    await Promise.resolve();
+    expect(finished).toBe(false);
+    await vi.advanceTimersByTimeAsync(handle.estimatedDurationMs);
+    await handle.finished;
+    expect(finished).toBe(true);
+    vi.useRealTimers();
+  });
+
   it('skips playback when muted but still finishes', async () => {
     const spoken: string[] = [];
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));

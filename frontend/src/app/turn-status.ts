@@ -1,4 +1,4 @@
-export type TurnKind = 'listening' | 'speaking' | 'thinking' | 'your-turn' | 'paused' | 'ready';
+export type TurnKind = 'listening' | 'speaking' | 'thinking' | 'your-turn' | 'paused' | 'continuing' | 'ready';
 
 export interface TurnStatus {
   kind: TurnKind;
@@ -32,8 +32,8 @@ export function turnStatus(input: TurnInputs): TurnStatus {
   if (input.playing && input.typing) {
     return { kind: 'speaking', label: 'Tutor speaking' };
   }
-  if (input.playing) {
-    return { kind: 'thinking', label: 'Thinking' };
+  if (input.playing && !input.waitingForUser) {
+    return { kind: 'continuing', label: 'Continuing' };
   }
   if (input.progressLabel) {
     return { kind: 'thinking', label: input.progressLabel };

@@ -31,12 +31,7 @@ describe('ProjectPanel', () => {
     fixture.componentInstance.imported.subscribe(imported);
     fixture.detectChanges();
 
-    const toggle = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(
-      (button) => button.textContent?.trim() === 'Use my project',
-    );
-    expect(toggle).toBeTruthy();
-    toggle!.click();
-    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Use my project');
     expect(fixture.nativeElement.textContent).toContain('Upload .zip');
     expect(fixture.nativeElement.textContent).toContain('Choose folder');
     expect(fixture.nativeElement.textContent).toContain('GitHub');
@@ -62,11 +57,6 @@ describe('ProjectPanel', () => {
       files: [{ path: 'src/App.java', language: 'java', content: 'class App {}' }],
     });
     const fixture = TestBed.createComponent(ProjectPanel);
-    fixture.detectChanges();
-    const toggle = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(
-      (button) => button.textContent?.trim() === 'Use my project',
-    );
-    toggle!.click();
     fixture.detectChanges();
     const url = fixture.nativeElement.querySelector('input[type="url"]') as HTMLInputElement;
     url.value = 'https://github.com/octocat/demo';

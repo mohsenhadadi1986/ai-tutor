@@ -2,7 +2,7 @@ import { Inject, Injectable, InjectionToken, Optional, signal } from '@angular/c
 import { CodeSandbox, WorkerCodeSandbox } from './code-sandbox';
 import {
   classifyRun,
-  PYTHON_RUN_TIMEOUT_MS,
+  pythonRunTimeoutMs,
   RunOptions,
   RunRecord,
   RUN_TIMEOUT_MS,
@@ -85,7 +85,7 @@ export class CodeRunnerService {
         stdin: options.stdin,
         args: options.args,
         packages,
-        timeoutMs: kind === 'python' ? PYTHON_RUN_TIMEOUT_MS : RUN_TIMEOUT_MS,
+        timeoutMs: kind === 'python' ? pythonRunTimeoutMs(packages, file.content) : RUN_TIMEOUT_MS,
         onStatus: (text) => {
           if (token !== this.token) {
             return;

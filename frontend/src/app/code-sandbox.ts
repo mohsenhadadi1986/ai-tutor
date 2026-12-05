@@ -9,6 +9,21 @@ import {
 import { MATPLOTLIB_CAPTURE_PY, normalizeFigures } from './python-packages';
 
 export const PYTHON_LOAD_TIMEOUT_MS = 60_000;
+export const PYTHON_INPUT_EOF =
+  'input() is not connected in this classroom. Put values in the code instead of reading from the keyboard.';
+
+const PYTHON_BOOTSTRAP_PY = [
+  'import json, sys, builtins',
+  'from io import StringIO',
+  'sys.stdin = StringIO(__tutor_stdin)',
+  "sys.argv = ['main.py'] + json.loads(__tutor_args_json)",
+  'def __tutor_input(prompt=""):',
+  '    line = sys.stdin.readline()',
+  '    if line == "":',
+  `        raise EOFError(${JSON.stringify(PYTHON_INPUT_EOF)})`,
+  '    return line.rstrip("\\n")',
+  'builtins.input = __tutor_input',
+].join('\n');
 
 export interface SandboxRequest {
   id: number;
@@ -33,6 +48,8 @@ export interface SandboxResult {
 export interface CodeSandbox {
   execute(request: SandboxRequest): Promise<SandboxResult>;
   cancel(id?: number): void;
+  /** True while a Python worker exists (tests: hold/pause must not kill it). */
+  pythonAlive?(): boolean;
 }
 
 interface WorkerJob {
@@ -54,7 +71,15 @@ export class WorkerCodeSandbox implements CodeSandbox {
   private pythonReady: Promise<Worker> | null = null;
   private pythonReadyReject: ((error: Error) => void) | null = null;
   private pythonLoadTimer: ReturnType<typeof setTimeout> | null = null;
+  private pythonBusyId: number | null = null;
+  private pythonBusy = false;
+  private readonly pythonWaiters: Array<() => void> = [];
+  private initStatus: ((text: string) => void) | null = null;
   private readonly jobs = new Map<number, WorkerJob>();
+
+  pythonAlive(): boolean {
+    return this.python !== null;
+  }
 
   execute(request: SandboxRequest): Promise<SandboxResult> {
     if (request.kind === 'python') {
@@ -75,7 +100,6 @@ export class WorkerCodeSandbox implements CodeSandbox {
     for (const jobId of [...this.jobs.keys()]) {
       this.finish(jobId, { stdout: '', stderr: 'Run cancelled.', status: 'cancelled', figures: [] });
     }
-    this.resetPython();
   }
 
   private runScript(request: SandboxRequest, timeoutMs: number): Promise<SandboxResult> {
@@ -143,37 +167,77 @@ export class WorkerCodeSandbox implements CodeSandbox {
         figures: [],
       };
     }
-    try {
-      const worker = await this.ensurePython();
-      return await new Promise((resolve) => {
-        const onMessage = (event: MessageEvent<WorkerMessage>) => {
-          this.handleMessage(request.id, event.data, () => this.resetPython());
-        };
-        this.track(request, packageTimeoutMs, timeoutMs, (result) => {
-          worker.removeEventListener('message', onMessage);
-          resolve(result);
-        }, () => this.resetPython());
-        worker.addEventListener('message', onMessage);
-        worker.postMessage({
-          id: request.id,
-          kind: 'python',
-          code: request.code,
-          stdin: request.stdin ?? '',
-          args: request.args ?? [],
-          packages: request.packages ?? [],
-        });
-      });
-    } catch (err) {
-      return {
-        stdout: '',
-        stderr: err instanceof Error ? err.message : String(err),
-        status: 'error',
-        figures: [],
+    await this.acquirePythonSlot();
+    this.pythonBusyId = request.id;
+    return await new Promise((resolve) => {
+      let worker: Worker | null = null;
+      const onMessage = (event: MessageEvent<WorkerMessage>) => {
+        this.handleMessage(request.id, event.data, () => this.resetPython());
       };
-    }
+      this.track(
+        request,
+        packageTimeoutMs,
+        timeoutMs,
+        (result) => {
+          worker?.removeEventListener('message', onMessage);
+          resolve(result);
+        },
+        () => this.resetPython(),
+      );
+      void this.ensurePython((text) => request.onStatus?.(text))
+        .then((ready) => {
+          if (!this.jobs.has(request.id)) {
+            this.releasePythonSlot(request.id);
+            return;
+          }
+          worker = ready;
+          ready.addEventListener('message', onMessage);
+          ready.postMessage({
+            id: request.id,
+            kind: 'python',
+            code: request.code,
+            stdin: request.stdin ?? '',
+            args: request.args ?? [],
+            packages: request.packages ?? [],
+          });
+        })
+        .catch((err) => {
+          this.finish(request.id, {
+            stdout: '',
+            stderr: err instanceof Error ? err.message : String(err),
+            status: 'error',
+            figures: [],
+          });
+          this.releasePythonSlot(request.id);
+        });
+    });
   }
 
-  private ensurePython(): Promise<Worker> {
+  private acquirePythonSlot(): Promise<void> {
+    if (!this.pythonBusy) {
+      this.pythonBusy = true;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => this.pythonWaiters.push(resolve));
+  }
+
+  private releasePythonSlot(id?: number): void {
+    if (id != null && this.pythonBusyId !== id && this.pythonBusyId != null) {
+      return;
+    }
+    this.pythonBusyId = null;
+    const next = this.pythonWaiters.shift();
+    if (next) {
+      next();
+      return;
+    }
+    this.pythonBusy = false;
+  }
+
+  private ensurePython(onStatus?: (text: string) => void): Promise<Worker> {
+    if (onStatus) {
+      this.initStatus = onStatus;
+    }
     if (this.python && this.pythonReady) {
       return this.pythonReady;
     }
@@ -185,6 +249,9 @@ export class WorkerCodeSandbox implements CodeSandbox {
         this.resetPython(new Error('Timed out loading Python (Pyodide).'));
       }, PYTHON_LOAD_TIMEOUT_MS);
       const onMessage = (event: MessageEvent<WorkerMessage>) => {
+        if (event.data?.type === 'status' && event.data.text) {
+          this.initStatus?.(event.data.text);
+        }
         if (event.data?.type === 'ready') {
           this.clearPythonLoadTimer();
           this.pythonReadyReject = null;
@@ -247,6 +314,12 @@ export class WorkerCodeSandbox implements CodeSandbox {
   private handleMessage(id: number, message: WorkerMessage, kill: () => void): void {
     const job = this.jobs.get(id);
     if (!job || (message.id != null && message.id !== id)) {
+      if (isPythonTerminal(message) && (message.id == null || message.id === id || message.id === this.pythonBusyId)) {
+        this.releasePythonSlot(typeof message.id === 'number' ? message.id : id);
+      }
+      if (message.type === 'fatal') {
+        kill();
+      }
       return;
     }
     if (message.type === 'status') {
@@ -278,6 +351,7 @@ export class WorkerCodeSandbox implements CodeSandbox {
         status: 'ok',
         figures: mergeFigures(job.figures, message.figures),
       });
+      this.releasePythonSlot(id);
       return;
     }
     if (message.type === 'error') {
@@ -287,6 +361,7 @@ export class WorkerCodeSandbox implements CodeSandbox {
         status: 'error',
         figures: mergeFigures(job.figures, message.figures),
       });
+      this.releasePythonSlot(id);
       return;
     }
     if (message.type === 'fatal') {
@@ -319,6 +394,8 @@ export class WorkerCodeSandbox implements CodeSandbox {
     this.python?.terminate();
     this.python = null;
     this.pythonReady = null;
+    const busyId = this.pythonBusyId;
+    this.releasePythonSlot(busyId ?? undefined);
     rejectReady?.(error ?? new Error('Run cancelled.'));
   }
 
@@ -349,6 +426,10 @@ function mergeFigures(streamed: string[], extra?: unknown): string[] {
     return fromMessage;
   }
   return [...fromJob, ...fromMessage.filter((item) => !fromJob.includes(item))];
+}
+
+function isPythonTerminal(message: WorkerMessage): boolean {
+  return message.type === 'done' || message.type === 'error' || message.type === 'fatal';
 }
 
 function pickOutput(streamed: string, extra?: string): string {
@@ -442,12 +523,15 @@ let pyodide = null;
 let booting = null;
 const loaded = new Set();
 const capturePy = ${JSON.stringify(MATPLOTLIB_CAPTURE_PY)};
+const bootstrapPy = ${JSON.stringify(PYTHON_BOOTSTRAP_PY)};
 
 self.onmessage = async (event) => {
   const data = event.data || {};
   if (data.type === 'init') {
     try {
+      self.postMessage({ type: 'status', text: 'Loading Python (Pyodide)…' });
       await ensure(data.indexURL);
+      self.postMessage({ type: 'status', text: 'Loading micropip…' });
       await loadNamed(['micropip'], 0, '');
       self.postMessage({ type: 'ready' });
     } catch (err) {
@@ -464,6 +548,7 @@ self.onmessage = async (event) => {
   try {
     await ensure(data.indexURL);
     await loadNamed(['micropip', ...((packages && packages.length) ? packages : [])], id, loadLabel(packages));
+    self.postMessage({ id, type: 'status', text: 'Loading packages from imports…' });
     try {
       await pyodide.loadPackagesFromImports(code);
     } catch (loadErr) {
@@ -484,9 +569,7 @@ self.onmessage = async (event) => {
     });
     pyodide.globals.set('__tutor_stdin', stdin || '');
     pyodide.globals.set('__tutor_args_json', JSON.stringify(args || []));
-    await pyodide.runPythonAsync(
-      "import json, sys\\nfrom io import StringIO\\nsys.stdin = StringIO(__tutor_stdin)\\nsys.argv = ['main.py'] + json.loads(__tutor_args_json)\\n"
-    );
+    await pyodide.runPythonAsync(bootstrapPy);
     await pyodide.runPythonAsync(capturePy);
     await pyodide.runPythonAsync(code);
     const figures = await takeFigures();

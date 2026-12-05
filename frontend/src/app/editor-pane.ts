@@ -4,6 +4,7 @@ import { CodeRunnerService } from './code-runner.service';
 import { dirNameOf, fileNameOf, hasUserEdits, isUserFile } from './lesson-files';
 import { EditorService } from './editor.service';
 import { LessonClientService } from './lesson-client.service';
+import { confirmInterruptLesson } from './interrupt-confirm';
 import { OrchestratorService } from './orchestrator.service';
 
 @Component({
@@ -87,7 +88,7 @@ import { OrchestratorService } from './orchestrator.service';
           <p class="path">{{ file() || 'Editor' }}</p>
           <span class="mode" [class.your-turn]="studentTurn()">{{ modeLabel() }}</span>
           @if (canTakeTurn()) {
-            <button type="button" class="turn" (click)="yourTurn()">Your turn</button>
+            <button type="button" class="turn" (click)="yourTurn()" title="Your turn (pauses the tutor)">Your turn</button>
           }
           <button
             type="button"
@@ -112,6 +113,7 @@ import { OrchestratorService } from './orchestrator.service';
             class="check"
             (click)="check()"
             [disabled]="!canCheck()"
+            title="Check my code (interrupts the tutor)"
             aria-keyshortcuts="Alt+C"
           >
             Check my code
@@ -434,11 +436,23 @@ export class EditorPane {
     if (!this.canTakeTurn()) {
       return;
     }
+    if (!confirmInterruptLesson(this.orchestrator.playing(), false, 'Your turn')) {
+      return;
+    }
     this.lessons.pauseForStudent();
   }
 
   protected check(): void {
     if (!this.canCheck()) {
+      return;
+    }
+    if (
+      !confirmInterruptLesson(
+        this.orchestrator.playing(),
+        this.orchestrator.waitingForUser(),
+        'Check my code',
+      )
+    ) {
       return;
     }
     this.lessons.review(this.orchestrator.waitingForUser() ? 'exercise' : 'check');

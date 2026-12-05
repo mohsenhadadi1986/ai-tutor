@@ -22,7 +22,28 @@ export interface RunRecord {
 
 export const RUN_TIMEOUT_MS = 8000;
 export const PYTHON_RUN_TIMEOUT_MS = 20_000;
+export const PYTHON_HEAVY_RUN_TIMEOUT_MS = 45_000;
 export const PYTHON_PACKAGE_TIMEOUT_MS = 90_000;
+const PYTHON_HEAVY_PACKAGES = new Set([
+  'matplotlib',
+  'scipy',
+  'scikit-learn',
+  'pandas',
+  'numpy',
+  'pillow',
+  'sympy',
+]);
+
+/** First plots and scientific imports need a longer run window after packages load. */
+export function pythonRunTimeoutMs(packages: readonly string[] = [], code = ''): number {
+  if (packages.some((name) => PYTHON_HEAVY_PACKAGES.has(name))) {
+    return PYTHON_HEAVY_RUN_TIMEOUT_MS;
+  }
+  if (/\b(matplotlib|pyplot|plt\.|scipy|sklearn|pandas)\b/.test(code)) {
+    return PYTHON_HEAVY_RUN_TIMEOUT_MS;
+  }
+  return PYTHON_RUN_TIMEOUT_MS;
+}
 export const RUN_OUTPUT_LIMIT = 4000;
 export const PYODIDE_INDEX_URL = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
 export const TYPESCRIPT_CDN = 'https://cdn.jsdelivr.net/npm/typescript@5.9.2/lib/typescript.js';
